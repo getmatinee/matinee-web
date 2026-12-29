@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "next": true,
+  // The browser regression bundles these fixtures through webpack at runtime
+  "entry": ["scripts/fixtures/player-browser.tsx", "scripts/fixtures/player-test-loader.mjs"]
+}

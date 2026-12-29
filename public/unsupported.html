@@ -1,0 +1,60 @@
+<!--
+Copyright (C) 2024-2026 Swissmakers GmbH
+Author: Michael André Reber
+License: AGPL-3.0-or-later
+https://github.com/getmatinee/matinee
+-->
+
+<!-- Shown when the WebView is too old for the bundle, so it is plain HTML with inline styles and one ES5 script. MainActivity passes pkg, label, ver and req -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matinee needs a newer browser engine</title>
+<body style="margin:0;background:#131110;color:#f2efea;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+<div style="max-width:32em;margin:0 auto;padding:12vh 24px 24px">
+<h1 style="margin:0 0 12px;font-size:22px;font-weight:600">Matinee needs a newer browser engine</h1>
+<p style="margin:0 0 16px;color:#b8b2a9">Matinee runs its interface in the browser engine your device provides, and this one is older than Matinee supports. Updating that app fixes it. You do not need a newer version of Android.</p>
+<p id="found" style="margin:0 0 20px;color:#b8b2a9;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace"></p>
+<p id="action" style="margin:0 0 20px"></p>
+<p style="margin:0 0 6px;color:#b8b2a9;font-size:13px">One app on the device supplies this engine, and it is not always the one called Android System WebView. Settings, Developer options, WebView implementation shows which one is selected. An app listed there as disabled cannot be enabled while a different one is selected.</p>
+<p style="margin:20px 0 6px;color:#b8b2a9;font-size:13px">Details</p>
+<pre id="ua" style="margin:0;padding:10px;border-radius:6px;background:#1d1a18;color:#b8b2a9;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word"></pre>
+<p style="margin:24px 0 0;color:#7d766d;font-size:13px">After updating, close Matinee completely and open it again.</p>
+</div>
+<script>
+(function () {
+  var params = {}
+  var query = location.search.replace(/^\?/, '')
+  if (query) {
+    var parts = query.split('&')
+    for (var i = 0; i < parts.length; i++) {
+      var pair = parts[i].split('=')
+      if (pair[0]) {
+        params[decodeURIComponent(pair[0])] = decodeURIComponent((pair[1] || '').replace(/\+/g, ' '))
+      }
+    }
+  }
+
+  var required = params.req || '101'
+  var name = params.label || params.pkg
+  var found = ''
+  if (name) {
+    found = 'Your engine: ' + name + (params.ver ? ' ' + params.ver : '')
+  } else {
+    // Without handed-over values the engine's own Chromium milestone is the best answer, not the app version
+    var m = /(?:Chrome|CriOS)\/(\d+)/.exec(navigator.userAgent)
+    if (m) { found = 'Your engine reports version ' + m[1] }
+  }
+  found += (found ? '. ' : '') + 'Matinee needs ' + required + ' or newer.'
+  document.getElementById('found').appendChild(document.createTextNode(found))
+
+  var link = document.createElement('a')
+  link.setAttribute('style', 'display:inline-block;padding:10px 18px;border-radius:8px;background:#b5502e;color:#fff;text-decoration:none')
+  link.setAttribute('href', 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(params.pkg || 'com.google.android.webview'))
+  link.appendChild(document.createTextNode(name ? 'Update ' + name : 'Update Android System WebView'))
+  document.getElementById('action').appendChild(link)
+
+  var details = navigator.userAgent
+  if (params.pkg) { details = params.pkg + (params.ver ? ' ' + params.ver : '') + '\n' + details }
+  document.getElementById('ua').appendChild(document.createTextNode(details))
+})()
+</script>

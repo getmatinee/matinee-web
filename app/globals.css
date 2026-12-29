@@ -1,0 +1,404 @@
+/*
+ * Copyright (C) 2024-2026 Swissmakers GmbH
+ * Author: Michael André Reber
+ * License: AGPL-3.0-or-later
+ * https://github.com/getmatinee/matinee
+ */
+
+/* Tailwind entry point with the global tokens, utilities and base styles of the web app */
+
+@import "tailwindcss";
+
+/* Theme-invariant tokens. Every color comes from the --c-* theme palettes through the inline mapping below */
+@theme {
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: initial;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: calc(1.375 / 0.9375);
+  --text-base: 1.0625rem;
+  --text-base--line-height: calc(1.5 / 1.0625);
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-dialog: 1rem;
+  --spacing-app-header: calc(5rem + var(--safe-area-top));
+}
+
+/* --color-white is the theme ink and flips per theme, --color-black is the fixed dark scrim */
+@theme inline {
+  --color-primary-200: var(--c-primary-200);
+  --color-primary-300: var(--c-primary-300);
+  --color-primary-400: var(--c-primary-400);
+  --color-primary-500: var(--c-primary-500);
+  --color-primary-600: var(--c-primary-600);
+
+  --color-success-200: var(--c-success-200);
+  --color-success-300: var(--c-success-300);
+  --color-success-400: var(--c-success-400);
+
+  --color-danger-200: var(--c-danger-200);
+  --color-danger-300: var(--c-danger-300);
+  --color-danger-400: var(--c-danger-400);
+  --color-danger-500: var(--c-danger-500);
+
+  --color-warning-200: var(--c-warning-200);
+  --color-warning-300: var(--c-warning-300);
+  --color-warning-400: var(--c-warning-400);
+  --color-warning-500: var(--c-warning-500);
+
+  --color-background: var(--c-background);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-text: var(--c-text);
+  --color-accent: var(--c-accent);
+  --color-on-primary: var(--c-on-primary);
+  --color-on-danger: var(--c-on-danger);
+  --color-scrim: var(--c-scrim);
+  --color-scrim-40: var(--c-scrim-40);
+  --color-scrim-50: var(--c-scrim-50);
+  --color-scrim-60: var(--c-scrim-60);
+  --color-scrim-70: var(--c-scrim-70);
+  --color-scrim-80: var(--c-scrim-80);
+  --color-scrim-90: var(--c-scrim-90);
+
+  --color-fill: var(--c-fill);
+  --color-fill-2: var(--c-fill-2);
+  --color-fill-3: var(--c-fill-3);
+  --color-line-subtle: var(--c-line-subtle);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+
+  --color-primary-tint-10: var(--c-primary-tint-10);
+  --color-primary-tint-20: var(--c-primary-tint-20);
+  --color-primary-tint-30: var(--c-primary-tint-30);
+  --color-primary-tint-40: var(--c-primary-tint-40);
+  --color-primary-edge-50: var(--c-primary-edge-50);
+  --color-primary-edge-60: var(--c-primary-edge-60);
+  --color-danger-tint-10: var(--c-danger-tint-10);
+  --color-danger-tint-15: var(--c-danger-tint-15);
+  --color-danger-tint-20: var(--c-danger-tint-20);
+  --color-danger-tint-30: var(--c-danger-tint-30);
+  --color-danger-edge-60: var(--c-danger-edge-60);
+  --color-warning-tint-10: var(--c-warning-tint-10);
+  --color-warning-tint-15: var(--c-warning-tint-15);
+  --color-warning-tint-30: var(--c-warning-tint-30);
+  --color-success-tint-10: var(--c-success-tint-10);
+  --color-success-tint-30: var(--c-success-tint-30);
+  --color-background-scrim-40: var(--c-background-scrim-40);
+  --color-background-scrim-60: var(--c-background-scrim-60);
+  --color-background-scrim-70: var(--c-background-scrim-70);
+  --color-background-scrim-80: var(--c-background-scrim-80);
+  --color-background-scrim-95: var(--c-background-scrim-95);
+
+  --color-white: var(--c-ink);
+  --color-black: var(--c-ink-black);
+  --color-ink-30: var(--c-ink-30);
+  --color-ink-40: var(--c-ink-40);
+  --color-ink-50: var(--c-ink-50);
+  --color-ink-60: var(--c-ink-60);
+  --color-ink-70: var(--c-ink-70);
+  --color-ink-80: var(--c-ink-80);
+  --color-ink-90: var(--c-ink-90);
+}
+
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+}
+
+@media not all and (min-width: 40rem) {
+  :root {
+    --spacing-app-header: calc(4rem + var(--safe-area-top));
+  }
+}
+
+/* The Android shell zeroes env and sets the real values inline on the root once it reports them */
+html[data-native-platform="android"] {
+  --safe-area-top: 0px;
+  --safe-area-right: 0px;
+  --safe-area-bottom: 0px;
+  --safe-area-left: 0px;
+}
+
+body {
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+/* Of the three muted roles only hint carries a margin. They read the palette directly, because an alias resolves on the root and misses a .theme-dark island */
+@utility body-secondary {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  color: var(--c-ink-70);
+}
+
+@utility caption {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--c-ink-50);
+}
+
+@utility hint {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--c-ink-50);
+  margin-top: 0.25rem;
+}
+
+/* Logo of a cover without artwork, 42 percent of its shorter side. The mark is 326 by 384 */
+@utility cover-mark {
+  flex: none;
+  width: 42%;
+  max-height: 49.47%;
+  aspect-ratio: 326 / 384;
+  background-color: var(--c-text);
+  opacity: 0.34;
+  -webkit-mask-image: url(/assets/img/cover-mark.png);
+  mask-image: url(/assets/img/cover-mark.png);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* cn does not merge classes, so an element with a tile carries no px or py of its own */
+@utility tile {
+  background-color: var(--color-fill);
+  padding: 0.75rem 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* The highlight reaches past the row on both sides without taking part in its layout, and a row with its own box hides the pseudo element */
+@utility setting-row {
+  position: relative;
+  isolation: isolate;
+  @media (hover: hover) {
+    &:hover::before {
+      content: '';
+      position: absolute;
+      inset: -0.25rem -0.75rem;
+      z-index: -1;
+      border-radius: var(--radius-control);
+      background-color: var(--color-fill);
+    }
+  }
+}
+
+@utility menu-float {
+  @apply overflow-hidden rounded-control border border-line bg-surface-2 py-1 shadow-2xl;
+}
+
+@utility group-label {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--c-ink-50);
+}
+
+/* Reads --c-background directly, so a theme island that redefines the palette gets its own ground */
+@utility band-ground {
+  background-image: linear-gradient(to bottom, transparent 30%, var(--c-background) 72%, var(--c-background) 88%, transparent);
+}
+
+/* The vh line is the fallback for a WebView without dvh */
+@utility sheet-under-topbar {
+  max-height: calc(100vh - var(--spacing-app-header) - 1rem - var(--safe-area-bottom));
+  max-height: calc(100dvh - var(--spacing-app-header) - 1rem - var(--safe-area-bottom));
+}
+
+@utility dialog-frame {
+  padding-left: var(--safe-area-left);
+  padding-right: var(--safe-area-right);
+  @media (min-width: 640px) {
+    padding-left: max(1rem, var(--safe-area-left));
+    padding-right: max(1rem, var(--safe-area-right));
+  }
+}
+
+@utility auth-frame {
+  padding-top: max(2rem, var(--safe-area-top));
+  padding-bottom: max(2rem, var(--safe-area-bottom));
+}
+
+@utility dialog-compact-frame {
+  padding-top: max(1rem, var(--safe-area-top));
+  padding-right: max(1rem, var(--safe-area-right));
+  padding-bottom: max(1rem, var(--safe-area-bottom));
+  padding-left: max(1rem, var(--safe-area-left));
+}
+
+/* Full screen on a phone, with the notch and home indicator insets kept clear */
+@utility dialog-panel {
+  height: 100vh;
+  height: 100dvh;
+  padding-top: var(--safe-area-top);
+  padding-bottom: var(--safe-area-bottom);
+  @media (min-width: 640px) {
+    height: auto;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 8vh;
+    max-height: 82vh;
+    margin-top: 8dvh;
+    max-height: 82dvh;
+  }
+}
+
+@layer utilities {
+  /* Engines that cannot interpolate in oklab drop the whole gradient, so they get the plain direction */
+  @supports not (background-image: linear-gradient(in lab, red, red)) {
+    .bg-gradient-to-t {
+      --tw-gradient-position: to top;
+    }
+    .bg-gradient-to-r {
+      --tw-gradient-position: to right;
+    }
+    .bg-gradient-to-b {
+      --tw-gradient-position: to bottom;
+    }
+    .bg-gradient-to-br {
+      --tw-gradient-position: to bottom right;
+    }
+  }
+}
+
+@layer components {
+  .poster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+    gap: 1rem;
+    width: 100%;
+  }
+
+  @media not all and (min-width: 40rem) {
+    .poster-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.875rem;
+    }
+  }
+
+  /* Fixed-width tiles cannot fill their track, and centering them keeps the last row and the two-column phone layout off the left edge */
+  .artist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 1.25rem;
+    width: 100%;
+    justify-items: center;
+  }
+
+  .poster-thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .backdrop-thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .pt-safe {
+    padding-top: var(--safe-area-top);
+  }
+
+  .pb-safe {
+    padding-bottom: var(--safe-area-bottom);
+  }
+
+  /* SystemBars.hide also auto-hides the home indicator in the iOS app, so only a browser keeps the video controls above it */
+  .pb-safe-video {
+    padding-bottom: var(--safe-area-bottom);
+  }
+
+  html[data-native-platform="ios"] .pb-safe-video {
+    padding-bottom: 0;
+  }
+
+  .px-safe {
+    padding-left: var(--safe-area-left);
+    padding-right: var(--safe-area-right);
+  }
+
+  /* Replaces the padding on that side instead of adding to it, so the side must not also carry a py or p utility */
+  .pt-safe-4 {
+    padding-top: max(1rem, var(--safe-area-top));
+  }
+
+  .left-safe {
+    left: var(--safe-area-left);
+  }
+
+  .right-safe {
+    right: var(--safe-area-right);
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-strong);
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes matinee-player-feedback {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes matinee-player-seek {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes nowPlayingBar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}

@@ -1,0 +1,255 @@
+/*
+ * Copyright (C) 2024-2026 Swissmakers GmbH
+ * Author: Michael André Reber
+ * License: AGPL-3.0-or-later
+ * https://github.com/getmatinee/matinee
+ */
+
+/* Theme palettes as --c-* properties. Coffee dark is the default and is also forced onto .theme-dark islands */
+
+:root,
+[data-theme="dark"],
+[data-theme="light"] .theme-dark {
+  color-scheme: dark;
+  /* Text colour inherits as a computed value, so an island has to set its own ink */
+  color: var(--c-text);
+
+  --c-primary-200: #EDCB90;
+  --c-primary-300: #E7BE72;
+  --c-primary-400: #CE7A3A;
+  --c-primary-500: #B5502E;
+  --c-primary-600: #9A4327;
+
+  --c-success-200: #D8E2CC;
+  --c-success-300: #A9BB90;
+  --c-success-400: #7E9367;
+
+  --c-danger-200: #EAC0B4;
+  --c-danger-300: #DD9C8C;
+  --c-danger-400: #C06A5A;
+  --c-danger-500: #A04B41;
+
+  --c-warning-200: #F3D9AE;
+  --c-warning-300: #E7BE72;
+  --c-warning-400: #D9A54D;
+  --c-warning-500: #C08A35;
+
+  --c-background: #131110;
+  --c-surface: #1D1A17;
+  --c-surface-2: #292420;
+  --c-border: #3B3530;
+  --c-border-strong: #4E463F;
+  --c-text: #F2EFEA;
+  --c-accent: #E7BE72;
+  --c-on-primary: #F2EFEA;
+  --c-on-danger: #F2EFEA;
+  --c-scrim: #0F0D0C;
+  --c-scrim-40: rgba(15, 13, 12, 0.4);
+  --c-scrim-50: rgba(15, 13, 12, 0.5);
+  --c-scrim-60: rgba(15, 13, 12, 0.6);
+  --c-scrim-70: rgba(15, 13, 12, 0.7);
+  --c-scrim-80: rgba(15, 13, 12, 0.8);
+  --c-scrim-90: rgba(15, 13, 12, 0.9);
+
+  --c-fill: rgba(242, 239, 234, 0.06);
+  --c-fill-2: rgba(242, 239, 234, 0.11);
+  --c-fill-3: rgba(242, 239, 234, 0.18);
+  --c-line-subtle: rgba(242, 239, 234, 0.06);
+  --c-line: rgba(242, 239, 234, 0.11);
+  --c-line-strong: rgba(242, 239, 234, 0.3);
+
+  /* Translucent brand tints as rgba, because color-mix is missing below Chrome 111 */
+  --c-primary-tint-10: rgba(181, 80, 46, 0.1);
+  --c-primary-tint-20: rgba(181, 80, 46, 0.2);
+  --c-primary-tint-30: rgba(181, 80, 46, 0.3);
+  --c-primary-tint-40: rgba(181, 80, 46, 0.4);
+  --c-primary-edge-50: rgba(206, 122, 58, 0.5);
+  --c-primary-edge-60: rgba(206, 122, 58, 0.6);
+  --c-danger-tint-10: rgba(160, 75, 65, 0.1);
+  --c-danger-tint-15: rgba(160, 75, 65, 0.15);
+  --c-danger-tint-20: rgba(160, 75, 65, 0.2);
+  --c-danger-tint-30: rgba(160, 75, 65, 0.3);
+  --c-danger-edge-60: rgba(192, 106, 90, 0.6);
+  --c-warning-tint-10: rgba(192, 138, 53, 0.1);
+  --c-warning-tint-15: rgba(192, 138, 53, 0.15);
+  --c-warning-tint-30: rgba(192, 138, 53, 0.3);
+  --c-success-tint-10: rgba(90, 107, 78, 0.1);
+  --c-success-tint-30: rgba(90, 107, 78, 0.3);
+  --c-background-scrim-40: rgba(19, 17, 16, 0.4);
+  --c-background-scrim-60: rgba(19, 17, 16, 0.6);
+  --c-background-scrim-70: rgba(19, 17, 16, 0.7);
+  --c-background-scrim-80: rgba(19, 17, 16, 0.8);
+  --c-background-scrim-95: rgba(19, 17, 16, 0.95);
+
+  --c-ink: #F2EFEA;
+  --c-ink-black: #0F0D0C;
+  --c-ink-30: rgba(242, 239, 234, 0.3);
+  --c-ink-40: rgba(242, 239, 234, 0.4);
+  --c-ink-50: rgba(242, 239, 234, 0.5);
+  --c-ink-60: rgba(242, 239, 234, 0.6);
+  --c-ink-70: rgba(242, 239, 234, 0.7);
+  --c-ink-80: rgba(242, 239, 234, 0.8);
+  --c-ink-90: rgba(242, 239, 234, 0.9);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --c-primary-200: #723018;
+  --c-primary-300: #96421F;
+  --c-primary-400: #CE7A3A;
+  --c-primary-500: #B5502E;
+  --c-primary-600: #9A4327;
+
+  --c-success-200: #3A4532;
+  --c-success-300: #49573F;
+  --c-success-400: #7E9367;
+
+  --c-danger-200: #5F2D2D;
+  --c-danger-300: #7C3B3B;
+  --c-danger-400: #C06A5A;
+  --c-danger-500: #A04B41;
+
+  --c-warning-200: #7B561F;
+  --c-warning-300: #9C6E28;
+  --c-warning-400: #D9A54D;
+  --c-warning-500: #C08A35;
+
+  --c-background: #F5ECDD;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #FBEAD2;
+  --c-border: #E1D2B8;
+  --c-border-strong: #C9B393;
+  --c-text: #2A1E16;
+  --c-accent: #B5502E;
+  --c-on-primary: #F5ECDD;
+  --c-on-danger: #F5ECDD;
+  --c-scrim: #14100B;
+  --c-scrim-40: rgba(20, 16, 11, 0.4);
+  --c-scrim-50: rgba(20, 16, 11, 0.5);
+  --c-scrim-60: rgba(20, 16, 11, 0.6);
+  --c-scrim-70: rgba(20, 16, 11, 0.7);
+  --c-scrim-80: rgba(20, 16, 11, 0.8);
+  --c-scrim-90: rgba(20, 16, 11, 0.9);
+
+  --c-fill: rgba(231, 190, 114, 0.08);
+  --c-fill-2: rgba(181, 80, 46, 0.09);
+  --c-fill-3: rgba(181, 80, 46, 0.15);
+  --c-line-subtle: rgba(231, 190, 114, 0.09);
+  --c-line: rgba(231, 190, 114, 0.15);
+  /* The strong line stays ink so it still reads as an outline on covers */
+  --c-line-strong: rgba(42, 30, 22, 0.3);
+
+  --c-primary-tint-10: rgba(181, 80, 46, 0.1);
+  --c-primary-tint-20: rgba(181, 80, 46, 0.2);
+  --c-primary-tint-30: rgba(181, 80, 46, 0.3);
+  --c-primary-tint-40: rgba(181, 80, 46, 0.4);
+  --c-primary-edge-50: rgba(206, 122, 58, 0.5);
+  --c-primary-edge-60: rgba(206, 122, 58, 0.6);
+  --c-danger-tint-10: rgba(160, 75, 65, 0.1);
+  --c-danger-tint-15: rgba(160, 75, 65, 0.15);
+  --c-danger-tint-20: rgba(160, 75, 65, 0.2);
+  --c-danger-tint-30: rgba(160, 75, 65, 0.3);
+  --c-danger-edge-60: rgba(192, 106, 90, 0.6);
+  --c-warning-tint-10: rgba(192, 138, 53, 0.1);
+  --c-warning-tint-15: rgba(192, 138, 53, 0.15);
+  --c-warning-tint-30: rgba(192, 138, 53, 0.3);
+  --c-success-tint-10: rgba(90, 107, 78, 0.1);
+  --c-success-tint-30: rgba(90, 107, 78, 0.3);
+  --c-background-scrim-40: rgba(245, 236, 221, 0.4);
+  --c-background-scrim-60: rgba(245, 236, 221, 0.6);
+  --c-background-scrim-70: rgba(245, 236, 221, 0.7);
+  --c-background-scrim-80: rgba(245, 236, 221, 0.8);
+  --c-background-scrim-95: rgba(245, 236, 221, 0.95);
+
+  --c-ink: #2A1E16;
+  --c-ink-black: #14100B;
+  --c-ink-30: rgba(42, 30, 22, 0.3);
+  /* Opaque ink mixes that clear 4.5:1 on the cream background and on white */
+  --c-ink-40: #706863;
+  --c-ink-50: #615953;
+  --c-ink-60: #504740;
+  --c-ink-70: #473D35;
+  --c-ink-80: #3D322B;
+  --c-ink-90: #332820;
+}
+
+[data-theme="classic"] {
+  color-scheme: dark;
+
+  --c-primary-200: #BAE6FD;
+  --c-primary-300: #7DD3FC;
+  --c-primary-400: #38BDF8;
+  --c-primary-500: #0EA5E9;
+  --c-primary-600: #0284C7;
+
+  --c-success-200: #A7F3D0;
+  --c-success-300: #6EE7B7;
+  --c-success-400: #34D399;
+
+  --c-danger-200: #FECACA;
+  --c-danger-300: #FCA5A5;
+  --c-danger-400: #F87171;
+  --c-danger-500: #EF4444;
+
+  --c-warning-200: #FDE68A;
+  --c-warning-300: #FCD34D;
+  --c-warning-400: #FBBF24;
+  --c-warning-500: #F59E0B;
+
+  --c-background: #121621;
+  --c-surface: #0F1117;
+  --c-surface-2: #0A1018;
+  --c-border: rgba(255, 255, 255, 0.1);
+  --c-border-strong: rgba(255, 255, 255, 0.18);
+  --c-text: #FFFFFF;
+  --c-accent: #0EA5E9;
+  --c-on-primary: #000000;
+  --c-on-danger: #FFFFFF;
+  --c-scrim: #030712;
+  --c-scrim-40: rgba(3, 7, 18, 0.4);
+  --c-scrim-50: rgba(3, 7, 18, 0.5);
+  --c-scrim-60: rgba(3, 7, 18, 0.6);
+  --c-scrim-70: rgba(3, 7, 18, 0.7);
+  --c-scrim-80: rgba(3, 7, 18, 0.8);
+  --c-scrim-90: rgba(3, 7, 18, 0.9);
+
+  --c-fill: rgba(255, 255, 255, 0.05);
+  --c-fill-2: rgba(255, 255, 255, 0.1);
+  --c-fill-3: rgba(255, 255, 255, 0.18);
+  --c-line-subtle: rgba(255, 255, 255, 0.06);
+  --c-line: rgba(255, 255, 255, 0.1);
+  --c-line-strong: rgba(255, 255, 255, 0.3);
+
+  --c-primary-tint-10: rgba(14, 165, 233, 0.1);
+  --c-primary-tint-20: rgba(14, 165, 233, 0.2);
+  --c-primary-tint-30: rgba(14, 165, 233, 0.3);
+  --c-primary-tint-40: rgba(14, 165, 233, 0.4);
+  --c-primary-edge-50: rgba(56, 189, 248, 0.5);
+  --c-primary-edge-60: rgba(56, 189, 248, 0.6);
+  --c-danger-tint-10: rgba(239, 68, 68, 0.1);
+  --c-danger-tint-15: rgba(239, 68, 68, 0.15);
+  --c-danger-tint-20: rgba(239, 68, 68, 0.2);
+  --c-danger-tint-30: rgba(239, 68, 68, 0.3);
+  --c-danger-edge-60: rgba(248, 113, 113, 0.6);
+  --c-warning-tint-10: rgba(245, 158, 11, 0.1);
+  --c-warning-tint-15: rgba(245, 158, 11, 0.15);
+  --c-warning-tint-30: rgba(245, 158, 11, 0.3);
+  --c-success-tint-10: rgba(16, 185, 129, 0.1);
+  --c-success-tint-30: rgba(16, 185, 129, 0.3);
+  --c-background-scrim-40: rgba(18, 22, 33, 0.4);
+  --c-background-scrim-60: rgba(18, 22, 33, 0.6);
+  --c-background-scrim-70: rgba(18, 22, 33, 0.7);
+  --c-background-scrim-80: rgba(18, 22, 33, 0.8);
+  --c-background-scrim-95: rgba(18, 22, 33, 0.95);
+
+  --c-ink: #FFFFFF;
+  --c-ink-black: #030712;
+  --c-ink-30: rgba(255, 255, 255, 0.3);
+  --c-ink-40: rgba(255, 255, 255, 0.4);
+  --c-ink-50: rgba(255, 255, 255, 0.5);
+  --c-ink-60: rgba(255, 255, 255, 0.6);
+  --c-ink-70: rgba(255, 255, 255, 0.7);
+  --c-ink-80: rgba(255, 255, 255, 0.8);
+  --c-ink-90: rgba(255, 255, 255, 0.9);
+}
