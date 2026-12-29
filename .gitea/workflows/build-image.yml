@@ -3,10 +3,13 @@
 # License: AGPL-3.0-or-later
 # https://github.com/getmatinee/matinee
 
-name: Build multi-arch image and push to Docker Hub and GHCR
+# Release tags and the weekly run publish the version and latest, a push to main publishes edge. Manual runs follow the branch or tag they start on, and other branches only build
+
+name: Build multi-arch image and push to Docker Hub, GHCR and Harbor
 
 on:
   push:
+    branches: [ main ]
     tags: [ 'v*' ]
   # Mondays at 05:00 UTC, together with the weekly server image
   schedule:
@@ -41,6 +44,15 @@ jobs:
         run: |
           echo "$GHCR_TOKEN" | podman login ghcr.io --username "$GHCR_USER" --password-stdin
 
+      - name: Login to Harbor
+        if: ${{ vars.HARBOR_REGISTRY && secrets.HARBOR_USERNAME && secrets.HARBOR_TOKEN }}
+        env:
+          HARBOR_REGISTRY: ${{ vars.HARBOR_REGISTRY }}
+          HARBOR_USER: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_TOKEN: ${{ secrets.HARBOR_TOKEN }}
+        run: |
+          echo "$HARBOR_TOKEN" | podman login "$HARBOR_REGISTRY" --username "$HARBOR_USER" --password-stdin
+
       # The weekly run checks out the newest release tag, so it never publishes unreleased code. A tag that differs from the version in the source stops the build
       - name: Extract version
         id: version
@@ -66,9 +78,15 @@ jobs:
             echo "Tag $tag does not match version $version in package.json" >&2
             exit 1
           fi
+          tags=""
+          if [ -n "$tag" ]; then
+            tags="$version $version-$(date -u +%Y%m%d) latest"
+          elif [ "${GITHUB_REF:-}" = "refs/heads/main" ]; then
+            tags="edge"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "stamp=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
       - name: Build multi-arch manifest locally
         env:
@@ -97,25 +115,41 @@ jobs:
           done
 
       - name: Push to Docker Hub
-        if: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+        if: ${{ steps.version.outputs.tags && secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
         env:
           DH_NS: ${{ secrets.DOCKERHUB_USERNAME }}
           DH_REPO: matinee-web
+          TAGS: ${{ steps.version.outputs.tags }}
           LOCAL_MANIFEST: localhost/matinee-web:${{ github.sha }}
         run: |
           DEST="docker://docker.io/$DH_NS/$DH_REPO"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:${{ steps.version.outputs.version }}"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:${{ steps.version.outputs.version }}-${{ steps.version.outputs.stamp }}"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:latest"
+          for tag in $TAGS; do
+            podman manifest push --all "$LOCAL_MANIFEST" "$DEST:$tag"
+          done
 
       - name: Push to GHCR
-        if: ${{ secrets.GHCR_USERNAME && secrets.GHCR_TOKEN }}
+        if: ${{ steps.version.outputs.tags && secrets.GHCR_USERNAME && secrets.GHCR_TOKEN }}
         env:
           GHCR_NS: getmatinee
           GHCR_REPO: matinee-web
+          TAGS: ${{ steps.version.outputs.tags }}
           LOCAL_MANIFEST: localhost/matinee-web:${{ github.sha }}
         run: |
           DEST="docker://ghcr.io/$GHCR_NS/$GHCR_REPO"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:${{ steps.version.outputs.version }}"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:${{ steps.version.outputs.version }}-${{ steps.version.outputs.stamp }}"
-          podman manifest push --all "$LOCAL_MANIFEST" "$DEST:latest"
+          for tag in $TAGS; do
+            podman manifest push --all "$LOCAL_MANIFEST" "$DEST:$tag"
+          done
+
+      - name: Push to Harbor
+        if: ${{ steps.version.outputs.tags && vars.HARBOR_REGISTRY && vars.HARBOR_PROJECT && secrets.HARBOR_USERNAME && secrets.HARBOR_TOKEN }}
+        env:
+          HARBOR_REGISTRY: ${{ vars.HARBOR_REGISTRY }}
+          HARBOR_PROJECT: ${{ vars.HARBOR_PROJECT }}
+          HARBOR_REPO: matinee-web
+          TAGS: ${{ steps.version.outputs.tags }}
+          LOCAL_MANIFEST: localhost/matinee-web:${{ github.sha }}
+        run: |
+          DEST="docker://$HARBOR_REGISTRY/$HARBOR_PROJECT/$HARBOR_REPO"
+          for tag in $TAGS; do
+            podman manifest push --all "$LOCAL_MANIFEST" "$DEST:$tag"
+          done

@@ -56,7 +56,7 @@ The `Containerfile` builds and runs the standalone server on port 3000. Pass `--
 podman build -t matinee-frontend .
 ```
 
-Each release is published as `docker.io/getmatinee/matinee-web` and `ghcr.io/getmatinee/matinee-web`, tagged with its version and `latest`. Deployment lives in [matinee-container](https://github.com/getmatinee/matinee-container), whose Compose files and quadlets pull that image, and whose `docker-compose.build.yml` builds this one from source instead.
+Each release is published as `docker.io/getmatinee/matinee-web` and `ghcr.io/getmatinee/matinee-web`, tagged with its version and `latest`. A merge to `main` publishes the tag `edge` for testing. Deployment lives in [matinee-container](https://github.com/getmatinee/matinee-container), whose Compose files and quadlets pull the release image, and whose `docker-compose.build.yml` builds this one from source instead.
 
 ## Theme system
 
