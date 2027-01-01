@@ -33,6 +33,7 @@ import { NativeFetchLoader } from '@/lib/native/hlsNativeLoader'
 import { getPlaybackCapabilities } from '@/lib/codecSupport'
 import { useBackHandler } from '@/lib/native/backHandler'
 import { pictureInPictureMode, type PictureInPictureMode, type WebkitVideo } from '@/lib/pictureInPicture'
+import { fullscreenMode } from '@/lib/fullscreen'
 import {
   androidPictureInPictureSupported,
   enterAndroidPictureInPicture,
@@ -1430,11 +1431,20 @@ export default function VideoPlayerModal({
   }, [])
 
   const [nativeShell] = useState(() => isNativeApp())
+  const [fullscreen] = useState(() =>
+    nativeShell ? null : fullscreenMode(screenfull.isEnabled, document.createElement('video') as WebkitVideo),
+  )
   const toggleFullscreen = useCallback(() => {
-    if (nativeShell || !screenfull.isEnabled || !containerRef.current) return
+    if (fullscreen === 'video') {
+      const video = videoRef.current as WebkitVideo | null
+      // WebKit throws when asked before the video has its metadata
+      if (video?.webkitSupportsFullscreen) video.webkitEnterFullscreen?.()
+      return
+    }
+    if (!fullscreen || !containerRef.current) return
     if (screenfull.isFullscreen) void screenfull.exit()
     else void screenfull.request(containerRef.current).catch(() => {})
-  }, [nativeShell])
+  }, [fullscreen])
 
   const lastBarClickAt = useRef(0)
   // Bars and gradients sit above the tap layer, so their bare background takes the touch that hides the controls and the double click for fullscreen
@@ -1454,7 +1464,7 @@ export default function VideoPlayerModal({
   )
 
   useEffect(() => {
-    if (!open || nativeShell || !screenfull.isEnabled) return
+    if (!open || fullscreen !== 'element') return
     const sync = () => setIsFullscreen(screenfull.isFullscreen)
     screenfull.on('change', sync)
     return () => {
@@ -1462,7 +1472,7 @@ export default function VideoPlayerModal({
       setIsFullscreen(false)
       if (screenfull.isFullscreen) void screenfull.exit().catch(() => {})
     }
-  }, [open, nativeShell])
+  }, [open, fullscreen])
 
   useEffect(() => {
     if (!open || !nativeShell) return
@@ -2266,7 +2276,7 @@ export default function VideoPlayerModal({
                       <FiList className="w-5 h-5" />
                     </IconButton>
                   )}
-                  {!nativeShell && screenfull.isEnabled && (
+                  {fullscreen && (
                     <IconButton
                       variant="on-art"
                       onClick={toggleFullscreen}

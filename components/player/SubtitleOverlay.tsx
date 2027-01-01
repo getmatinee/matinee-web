@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
-import type { WebkitVideo } from '@/lib/pictureInPicture'
+import { presentedOutsidePage, type WebkitVideo } from '@/lib/pictureInPicture'
 import { cuePlacement, cuesActiveAt } from '@/lib/subtitleCues'
 import { SUBTITLE_CUE_TEXT, subtitleCueStyle } from '@/lib/subtitleStyle'
 import { DEFAULT_SUBTITLE_APPEARANCE, type SubtitleAppearance } from '@/lib/userPreferences'
@@ -67,7 +67,7 @@ export default function SubtitleOverlay({
       }
       collect()
     }
-    // The browser paints the picture-in-picture window itself, out of this overlay's reach, so the track shows there
+    // The browser paints the picture-in-picture window and the iPhone fullscreen itself, out of this overlay's reach, so the track shows there
     const showNatively = (shown: boolean) => {
       for (let i = 0; i < tracks.length; i++) {
         const track = tracks[i]
@@ -78,17 +78,22 @@ export default function SubtitleOverlay({
     }
     const enterPictureInPicture = () => showNatively(true)
     const leavePictureInPicture = () => showNatively(false)
-    const presentationChanged = () => showNatively((video as WebkitVideo).webkitPresentationMode === 'picture-in-picture')
+    const presentationChanged = () => showNatively(presentedOutsidePage(video as WebkitVideo))
+    // The next episode brings its own tracks, which start out hidden for this overlay
+    const tracksChanged = () => {
+      if (presentedOutsidePage(video as WebkitVideo)) showNatively(true)
+      collect()
+    }
     watch()
     tracks.addEventListener('addtrack', watch)
-    tracks.addEventListener('change', collect)
+    tracks.addEventListener('change', tracksChanged)
     video.addEventListener('seeked', collect)
     video.addEventListener('enterpictureinpicture', enterPictureInPicture)
     video.addEventListener('leavepictureinpicture', leavePictureInPicture)
     video.addEventListener('webkitpresentationmodechanged', presentationChanged)
     return () => {
       tracks.removeEventListener('addtrack', watch)
-      tracks.removeEventListener('change', collect)
+      tracks.removeEventListener('change', tracksChanged)
       video.removeEventListener('seeked', collect)
       video.removeEventListener('enterpictureinpicture', enterPictureInPicture)
       video.removeEventListener('leavepictureinpicture', leavePictureInPicture)

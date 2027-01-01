@@ -95,6 +95,10 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
           data = { audio_tracks: [{ track_index: 1, language: 'eng', default_track: true }, { track_index: 2, language: 'ger' }],
             subtitle_tracks: [{ track_index: second ? 7 : 3, language: 'ger', playable: true, burn_in: true }],
             defaults: { subtitle_language: second ? 'ger' : '' }, series_media_id: url.pathname.includes('/unlinked-') ? 'series-of-file' : 'series' }
+          if (url.pathname.includes('/iphone-')) {
+            data.subtitle_tracks = [{ track_index: 3, language: 'eng', title: 'English', playable: true }]
+            data.defaults = { subtitle_language: 'eng' }
+          }
         } else if (url.pathname === '/api/playback/state' && reportExpiry && !body.stopped) {
           expiredReports++
           data = { status: 'expired', reason: reportExpiry }
@@ -103,6 +107,7 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
           streamEvents.push({ kind: 'mint', ...body })
           const encode = body.force_hls || body.subtitle_track_index != null || body.audio_track_index != null || body.media_file_id?.startsWith('hls-')
           data = { url: encode ? '/media/master.m3u8' : `/media/clip.mp4?file=${encodeURIComponent(body.media_file_id)}`, format: encode ? 'hls' : 'mp4', session_id: `session-${++count}`, attempt_id: body.previous_attempt_id ?? `attempt-${count}`, duration: 12 }
+          if (body.media_file_id?.startsWith('iphone-')) data.subtitles = [{ index: 3, language: 'eng', title: 'English', forced: false, url: '/media/english.vtt' }]
         } else if (/^\/api\/playback\/series\/[^/]+\/tracks$/.test(url.pathname)) {
           preferences.push({ series: url.pathname.split('/')[4], ...body })
         } else if (url.pathname.startsWith('/api/playback/state/')) {
@@ -119,6 +124,11 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
       if (url.pathname === '/media/master.m3u8') {
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl')
         res.end('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="eng",DEFAULT=YES,AUTOSELECT=YES,URI="index.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="German",LANGUAGE="ger",DEFAULT=NO,AUTOSELECT=YES,URI="index.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio"\nindex.m3u8\n')
+        return
+      }
+      if (url.pathname === '/media/english.vtt') {
+        res.setHeader('Content-Type', 'text/vtt')
+        res.end('WEBVTT\n\n00:00.000 --> 00:12.000\nSubtitle line\n')
         return
       }
       try {
@@ -942,6 +952,39 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
         const video = document.querySelector('video')
         return video?.readyState >= 2 && video.paused && Math.abs(video.currentTime - 8) < 0.5
       })
+    })
+    assert.deepEqual(errors, [])
+    await t.test('an iPhone fills the screen with the video and keeps its subtitles across episodes', async () => {
+      const phone = await browser.newPage({ viewport: { width: 390, height: 664 } })
+      phone.on('pageerror', (error) => errors.push(error.message))
+      // Safari on the iPhone has no fullscreen for the page and reports the one of the video as a presentation mode
+      await phone.addInitScript(() => {
+        for (const name of ['exitFullscreen', 'webkitExitFullscreen', 'webkitCancelFullScreen', 'mozCancelFullScreen']) delete Document.prototype[name]
+        const video = HTMLVideoElement.prototype
+        Object.defineProperty(video, 'webkitSupportsFullscreen', { configurable: true, get() { return this.readyState > 0 } })
+        video.webkitPresentationMode = 'inline'
+        window.present = (element, mode) => {
+          element.webkitPresentationMode = mode
+          element.dispatchEvent(new Event('webkitpresentationmodechanged'))
+        }
+        video.webkitEnterFullscreen = function () { window.present(this, 'fullscreen') }
+      })
+      await phone.goto(`http://127.0.0.1:${server.address().port}`)
+      await phone.waitForFunction(() => Boolean(window.renderPlayer))
+      await phone.evaluate(() => window.renderPlayer('iphone-first'))
+      const subtitleMode = (file, mode) => phone.waitForFunction(({ file, mode }) => {
+        const video = document.querySelector('video')
+        return video?.currentSrc.includes('file=' + file) && video.readyState >= 2 && video.textTracks.length === 1 && video.textTracks[0].mode === mode
+      }, { file, mode }, { timeout: 10_000 })
+      await subtitleMode('iphone-first', 'hidden')
+      await phone.getByRole('button', { name: 'Fullscreen', exact: true }).click({ timeout: 5_000 })
+      assert.equal(await phone.locator('video').evaluate((video) => video.webkitPresentationMode), 'fullscreen')
+      await subtitleMode('iphone-first', 'showing')
+      await phone.getByRole('button', { name: 'Next episode', exact: true }).click()
+      await subtitleMode('iphone-second', 'showing')
+      await phone.evaluate(() => window.present(document.querySelector('video'), 'inline'))
+      await subtitleMode('iphone-second', 'hidden')
+      await phone.close()
     })
     assert.deepEqual(errors, [])
   } finally {

@@ -11,6 +11,13 @@ export type WebkitVideo = HTMLVideoElement & {
   webkitPresentationMode?: string
   webkitSupportsPresentationMode?: (mode: string) => boolean
   webkitSetPresentationMode?: (mode: string) => void
+  webkitSupportsFullscreen?: boolean
+  webkitEnterFullscreen?: () => void
+}
+
+// WebKit shows only the video there, so nothing the page draws over it is visible
+export function presentedOutsidePage(video: Pick<WebkitVideo, 'webkitPresentationMode'>): boolean {
+  return video.webkitPresentationMode === 'picture-in-picture' || video.webkitPresentationMode === 'fullscreen'
 }
 
 // The iPhone web view has no standard API, and the Android WebView has neither, so the app shrinks its whole activity instead
