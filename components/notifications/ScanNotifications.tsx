@@ -10,7 +10,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { FiRefreshCw } from 'react-icons/fi'
 import { JobSchedule, useJobsFeed } from '@/lib/jobsFeed'
-import { activityRows, isActiveJobStatus } from '@/lib/jobFilters'
+import { activityRows, isActiveJobStatus, isWorking } from '@/lib/jobFilters'
 import { useAuth } from '@/contexts/AuthContext'
 import { canManageContent } from '@/lib/contentAccess'
 import { useOffline } from '@/lib/offline/OfflineProvider'
@@ -106,6 +106,8 @@ export default function ScanNotifications({ open, onOpenChange, onOpenFullView }
   const activeDownloads = downloads.filter((item) => isActiveDownload(item))
   const showJobs = isAdmin && !isOffline
   const busy = activeRows.length + activeDownloads.length + runningSchedules.length + pluginActivities.length > 0
+  const working =
+    isWorking(rows.map(({ job }) => job), runningSchedules) || pluginActivities.length > 0 || activeDownloads.some((item) => item.status === 'downloading')
   const percent = [
     ...rows.filter(({ job }) => job.status === 'running').map(({ job }) => job.progress),
     ...runningSchedules.map((schedule) => scheduleProgress(schedule)?.percent),
@@ -121,7 +123,7 @@ export default function ScanNotifications({ open, onOpenChange, onOpenFullView }
       title={t('activities.title')}
       trigger={
         <PopoverTrigger open={open} onClick={() => onOpenChange(!open)} title={t('activities.title')}>
-          <FiRefreshCw className="size-[18px]" />
+          <FiRefreshCw className={cn('size-[18px]', working && 'animate-spin [animation-duration:2s] motion-reduce:animate-none')} />
           {busy && <ProgressRing percent={percent} />}
         </PopoverTrigger>
       }

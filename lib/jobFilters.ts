@@ -5,7 +5,7 @@
 
 // Status and library predicates over the library job feed, shared by the insights panel and the scan indicators
 
-import type { LibraryJob } from '@/lib/jobsFeed'
+import type { JobSchedule, LibraryJob } from '@/lib/jobsFeed'
 
 export type JobStatusFilter = 'all' | 'running' | 'failed'
 
@@ -59,6 +59,11 @@ export function endedJobs(before: LibraryJob[], now: LibraryJob[]): LibraryJob[]
   if (before.length === 0) return []
   const known = new Set(before.filter((job) => !isActiveJobStatus(job.status)).map((job) => job.id))
   return now.filter((job) => !isActiveJobStatus(job.status) && !known.has(job.id))
+}
+
+/** Queued jobs and paused schedules are listed as active too, but nothing moves in them */
+export function isWorking(jobs: LibraryJob[], schedules: Array<Pick<JobSchedule, 'running' | 'paused'>>): boolean {
+  return jobs.some((job) => job.status === 'running') || schedules.some((schedule) => schedule.running && !schedule.paused)
 }
 
 export function matchesJobStatus(status: string, filter: JobStatusFilter): boolean {

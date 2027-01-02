@@ -77,6 +77,11 @@ export function viewersLabel(
   ].filter(Boolean).join(', ')
 }
 
+// The stream count arrives before the rows do, and until then a counted stream passes for a playing one
+export function anyonePlaying(entries: Array<Pick<NowPlayingEntry, 'paused'>>): boolean {
+  return entries.length === 0 || entries.some((entry) => !entry.paused)
+}
+
 // Server drops an active stream not refreshed for this long, so extrapolating further would guess about a session already gone
 const ACTIVE_STREAM_WINDOW_SECONDS = 25
 

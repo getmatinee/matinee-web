@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { nowPlayingRowKey, viewersLabel, type NowPlayingEntry } from '@/lib/insightsFeed'
+import { anyonePlaying, nowPlayingRowKey, viewersLabel, type NowPlayingEntry } from '@/lib/insightsFeed'
 
 function entry(overrides: Partial<NowPlayingEntry>): NowPlayingEntry {
   return {
@@ -33,6 +33,12 @@ test('one viewer on two devices watching one file makes two rows', () => {
   const living = entry({ device: 'Living room TV', device_id: 'dev-a' })
   const phone = entry({ device: 'Phone', device_id: 'dev-b' })
   assert.notEqual(nowPlayingRowKey(living), nowPlayingRowKey(phone))
+})
+
+test('the bars stand still only when every listed viewer has paused', () => {
+  assert.equal(anyonePlaying([entry({ paused: true }), entry({ paused: true })]), false)
+  assert.equal(anyonePlaying([entry({ paused: true }), entry({})]), true)
+  assert.equal(anyonePlaying([]), true)
 })
 
 test('an unregistered device still separates rows by its resolved name', () => {

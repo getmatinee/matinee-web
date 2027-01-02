@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { LibraryJob } from '@/lib/jobsFeed'
-import { activeJobsByLibrary, activityRows, endedJobs, filterJobs, jobLibraries, matchesJobStatus } from '@/lib/jobFilters'
+import { activeJobsByLibrary, activityRows, endedJobs, filterJobs, isWorking, jobLibraries, matchesJobStatus } from '@/lib/jobFilters'
 
 function job(id: string, status: string, libraryId: string, libraryName?: string): LibraryJob {
   return {
@@ -22,6 +22,14 @@ function job(id: string, status: string, libraryId: string, libraryName?: string
     updated_at: '2026-09-01T10:00:00Z',
   }
 }
+
+test('work that waits or is paused does not count as working', () => {
+  const waiting = job('waiting', 'pending', 'movies')
+  assert.equal(isWorking([waiting], [{ running: true, paused: true }]), false)
+  assert.equal(isWorking([waiting, job('running', 'running', 'shows')], []), true)
+  assert.equal(isWorking([], [{ running: false }]), false)
+  assert.equal(isWorking([], [{ running: true }]), true)
+})
 
 test('the running job of a library wins over the one that waits behind it', () => {
   const waiting = job('waiting', 'pending', 'movies')

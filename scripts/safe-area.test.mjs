@@ -31,7 +31,7 @@ async function dialogClasses() {
   const frameLine = source.split('\n').find((line) => line.includes("'items-start dialog-frame'"))
   const frame = [frameLine?.match(/cn\('([^']*)'/)?.[1], frameLine?.match(/: '([^']*dialog-frame)'/)?.[1]]
   const panelBase = source.match(/className=\{cn\(\s*'(relative w-full[^']*)'/)?.[1]
-  const panelVariant = source.match(/^\s*: '([^']*dialog-panel[^']*)'/m)?.[1]
+  const panelVariant = source.match(/ : '([^']*dialog-panel[^']*)'/)?.[1]
   const size = source.match(/size = '(\w+)'/)?.[1]
   const sizeClass = size && source.match(new RegExp(`\\b${size}: '([^']*)'`))?.[1]
   assert.ok(frame.every(Boolean) && panelBase && panelVariant && sizeClass, 'Missing dialog classes in components/ui/Dialog.tsx')

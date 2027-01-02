@@ -81,7 +81,7 @@ export default function TopBar({ onToggleNav }: { onToggleNav?: () => void }) {
   return (
     <>
       <header
-        className="relative z-40 pt-safe h-app-header shrink-0 border-b border-line-subtle px-3 sm:px-4 md:px-6 flex items-center justify-between bg-gradient-to-r from-background-scrim-80 to-background-scrim-40 backdrop-blur-xl gap-3 min-w-0"
+        className="relative z-40 pt-safe h-app-header shrink-0 border-b border-line-subtle px-3 sm:px-4 md:px-6 flex items-center justify-between bg-gradient-to-r from-background-scrim-80 to-background-scrim-40 gap-3 min-w-0"
       >
         {showIosBack && (
           <IconButton

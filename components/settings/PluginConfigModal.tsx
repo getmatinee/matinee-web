@@ -358,13 +358,15 @@ export function PluginConfigModal({
 
     if (field.type === 'info') {
       return (
-        <ActionRow key={field.key} label={label} hint={field.description}>
-          <span className="body-secondary flex items-start gap-2 text-right">
+        <FieldRow key={field.key} label={label} hint={field.description}>
+          <span className="body-secondary flex items-start gap-2 sm:pt-2.5">
             {info?.busy && <Spinner size="sm" className="mt-0.5 shrink-0" />}
-            {!hooksAvailable ? t('plugins.hookUnavailable') : info === undefined ? t('common.loading') : info.text}
+            <span className="min-w-0 whitespace-pre-line break-words">
+              {!hooksAvailable ? t('plugins.hookUnavailable') : info === undefined ? t('common.loading') : info.text}
+            </span>
           </span>
-          {typeof info?.progress === 'number' && <ProgressBar value={info.progress} />}
-        </ActionRow>
+          {typeof info?.progress === 'number' && <ProgressBar value={info.progress} className="mt-2" />}
+        </FieldRow>
       )
     }
 

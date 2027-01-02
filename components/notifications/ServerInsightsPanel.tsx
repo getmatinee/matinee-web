@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { FiServer } from 'react-icons/fi'
-import { livePosition, nowPlayingRowKey, useInsightsFeed, viewersLabel, type NowPlayingEntry } from '@/lib/insightsFeed'
+import { anyonePlaying, livePosition, nowPlayingRowKey, useInsightsFeed, viewersLabel, type NowPlayingEntry } from '@/lib/insightsFeed'
 import { playedDetail } from '@/lib/playedDetail'
 import { mediaDetailPath } from '@/lib/mediaRoutes'
 import { formatBytes, formatDuration, formatPercent, formatUptime } from '@/lib/format'
@@ -47,7 +47,7 @@ export default function ServerInsightsPanel({ open, onOpenChange }: ServerInsigh
         <PopoverTrigger open={open} onClick={() => onOpenChange(!open)} title={t('serverInsights.title')} className={watching > 0 ? 'px-2.5' : ''}>
           {watching > 0 ? (
             <>
-              <NowPlayingIndicator still className="text-primary-300" />
+              <NowPlayingIndicator playing={anyonePlaying(nowPlaying)} className="text-primary-300" />
               <span className="tabular-nums lg:hidden">{watching}</span>
               <span className="hidden tabular-nums lg:inline">{viewersLabel(watching, nowPlaying, t)}</span>
             </>
