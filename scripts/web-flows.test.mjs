@@ -159,7 +159,7 @@ test(`session, detail and TV approval flows in ${browserName}`, { skip: !web || 
       try {
         await page.goto(origin + '/login')
         await page.waitForURL(origin + '/')
-        const site = await page.title()
+        const site = await (await page.waitForFunction(() => document.title.startsWith('Matinee | ') && document.title)).jsonValue()
         await page.getByRole('link', { name: library.name, exact: true }).first().click()
         await titled('Library Alpha | Matinee')
         await page.locator('main a[href^="/movies/detail"]').first().click()

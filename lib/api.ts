@@ -363,8 +363,13 @@ const MUTATION_DEPENDENTS: Record<string, string[]> = {
   '/playlists': ['/playback/recent', '/music/recent'],
 }
 
+// Asks with a POST only because the list of ids is too long for a URL
+const READING_POST = '/playback/summary'
+
 export function mutationPurgePrefixes(url?: string): string[] {
-  const segment = requestPath(url).split('/').filter(Boolean)[0]
+  const path = requestPath(url)
+  if (path === READING_POST) return []
+  const segment = path.split('/').filter(Boolean)[0]
   if (!segment) return []
   const own = `/${segment}`
   return [own, ...(MUTATION_DEPENDENTS[own] ?? [])]

@@ -735,3 +735,16 @@ test('ids are still minted on iOS 15 where crypto has no randomUUID', () => {
   }
   assert.equal(typeof crypto.randomUUID, 'function')
 })
+
+test('asking for the watched marks keeps the cached rows, a reported position does not', async () => {
+  invalidateApiCache('')
+  const calls = stubRequests()
+  const listings = ['/libraries', '/libraries/7/recent', '/playback/recent']
+  for (const url of listings) await api.get(url)
+  await api.post('/playback/summary', { media_ids: ['42'] })
+  for (const url of listings) await api.get(url)
+  assert.deepEqual(calls.slice(listings.length), ['POST /playback/summary'])
+  await api.put('/playback/state', {})
+  for (const url of listings) await api.get(url)
+  assert.deepEqual(calls.slice(listings.length + 2), listings.map((url) => `GET ${url}`))
+})

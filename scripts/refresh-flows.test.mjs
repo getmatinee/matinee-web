@@ -125,6 +125,116 @@ test(`refreshes, failures and admin controls in ${browserName}`, { skip: !web ||
       await page.getByText('Could not finish the scan of "Review films"', { exact: true }).waitFor()
     })
 
+    const recentsAnswer = deferred()
+    const continueAnswer = deferred()
+    await flow('home shows its rows together and not one library ahead of the others while it is scanned', {
+      jobs: [scanJob('running')],
+      reply: async (url) => {
+        if (url.pathname === '/api/libraries/films/recent') {
+          await recentsAnswer.promise
+          return { data: { media: [{ id: 'new', title: 'New film', media_type: 'movie' }], total: 1 } }
+        }
+        if (url.pathname === '/api/playback/recent') {
+          await continueAnswer.promise
+          return { data: [{ media_id: 'half', media_file_id: 'half-file', title: 'Half seen', media_type: 'movie', current_time_seconds: 60, duration_seconds: 600 }] }
+        }
+      },
+    }, async ({ page }) => {
+      const spinner = page.getByText('Loading libraries...', { exact: true })
+      const rows = page.locator('main section')
+      await page.goto(web)
+      await spinner.waitFor()
+      await page.waitForTimeout(700)
+      assert.equal(await rows.count(), 0, 'the library being scanned has no row of its own before the page is loaded')
+      recentsAnswer.resolve()
+      await page.waitForTimeout(700)
+      assert.equal(await rows.count(), 0, 'no row stands below the loading message')
+      assert.equal(await spinner.count(), 1)
+      continueAnswer.resolve()
+      await page.locator('main a').filter({ hasText: 'Half seen' }).first().waitFor()
+      assert.equal(await page.locator('main a').filter({ hasText: 'New film' }).count() > 0, true)
+      assert.equal(await spinner.count(), 0)
+    })
+
+    let laterAnswer = null
+    let recentTitle = 'New film'
+    await flow('the way back to home shows the rows at once and then what changed meanwhile', {
+      reply: async (url) => {
+        if (url.pathname === '/api/libraries/films/recent') {
+          await laterAnswer?.promise
+          return { data: { media: [{ id: recentTitle, title: recentTitle, media_type: 'movie' }], total: 1 } }
+        }
+      },
+    }, async ({ page }) => {
+      await page.goto(web)
+      const card = (title) => page.locator('main a').filter({ hasText: title }).first()
+      await card('New film').waitFor()
+      await page.locator('a[href="/watchlist"]').first().click()
+      await page.waitForURL('**/watchlist')
+      const later = deferred()
+      laterAnswer = later
+      recentTitle = 'Newer film'
+      await page.evaluate(() => {
+        const now = Date.now
+        Date.now = () => now() + 120_000
+      })
+      const asked = page.waitForRequest((request) => request.url().includes('/libraries/films/recent'))
+      await page.locator('a[href="/"]').first().click()
+      await asked
+      await card('New film').waitFor()
+      assert.equal(await page.getByText('Loading libraries...', { exact: true }).count(), 0)
+      later.resolve()
+      await card('Newer film').waitFor()
+    })
+
+    const statusAnswer = deferred()
+    await flow('the account and the libraries are asked for without waiting for the server status', {
+      reply: async (url) => {
+        if (url.pathname === '/api/auth/status') {
+          await statusAnswer.promise
+          return { data: { needs_setup: false } }
+        }
+      },
+    }, async ({ page, requests }) => {
+      await page.goto(web)
+      await page.waitForTimeout(700)
+      const asked = requests.map(({ path }) => path)
+      for (const path of ['/api/auth/status', '/api/me/account', '/api/libraries']) assert.ok(asked.includes(path), `${path} was not asked for`)
+      statusAnswer.resolve()
+      await page.locator('a[href="/watchlist"]').first().waitFor()
+      assert.equal(requests.filter(({ path }) => path === '/api/me/account').length, 1, 'the early answer is used')
+    })
+
+    let staleAnswer = null
+    await flow('a title removed from Continue watching stays away when an older refresh answers late', {
+      reply: async (url, request) => {
+        if (url.pathname === '/api/libraries/films/recent') return { data: { media: [], total: 0 } }
+        if (url.pathname === '/api/playback/recent' && request.method() === 'GET') {
+          await staleAnswer?.promise
+          return { data: [{ media_id: 'half', media_file_id: 'half-file', title: 'Half seen', media_type: 'movie', current_time_seconds: 60, duration_seconds: 600 }] }
+        }
+      },
+    }, async ({ page }) => {
+      await page.goto(web)
+      const card = page.locator('main a').filter({ hasText: 'Half seen' })
+      await card.first().waitFor()
+      const late = deferred()
+      staleAnswer = late
+      const asked = page.waitForRequest((request) => request.url().includes('/playback/recent?'))
+      await page.evaluate(() => {
+        const now = Date.now
+        Date.now = () => now() + 120_000
+        window.dispatchEvent(new CustomEvent('libraryChanged'))
+      })
+      await asked
+      await card.first().hover()
+      await page.getByRole('button', { name: 'Remove from "Continue watching"', exact: true }).first().click()
+      await page.getByText('Removed. Playing it again brings it back.', { exact: true }).first().waitFor()
+      late.resolve()
+      await page.waitForTimeout(700)
+      assert.equal(await card.count(), 0)
+    })
+
     let logs = FAILED
     await flow('a finished job shows its result, a waiting one can be cancelled and a failed log offers a retry', {
       jobs: [scanJob('pending', { id: 'waiting' }), scanJob('completed', { result: { added: 2, failed: 1, unused: 0 } })],

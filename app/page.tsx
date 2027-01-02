@@ -37,6 +37,7 @@ import { SectionHeading } from '@/components/ui/Typography'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Spinner } from '@/components/ui/Spinner'
 import { createRequestSequence } from '@/lib/requestSequence'
+import { homeScope, rememberHome, rememberedHome } from '@/lib/homeSnapshot'
 
 const VideoPlayerModal = dynamic(() => import('@/components/player/VideoPlayerModal'), { ssr: false })
 
@@ -64,10 +65,41 @@ interface ContinueItem {
   episode_title?: string
 }
 
+interface HomeRows {
+  libraries: Library[]
+  libraryMedia: Record<string, any[]>
+  continueItems: ContinueItem[]
+  recentlyPlayedMusic: any[]
+}
+
+const NO_ROWS: HomeRows = { libraries: [], libraryMedia: {}, continueItems: [], recentlyPlayedMusic: [] }
+
 function isContinueItem(item: ContinueItem): boolean {
   if (item.watched) return false
   if (item.media_type === 'audiobook' || item.media_type === 'music') return true
   return progressPercent(item) > 0 || item.current_time_seconds === 0
+}
+
+async function loadRecents(libraries: Library[], onMissing: () => void): Promise<Record<string, any[]>> {
+  const recents = await Promise.all(
+    libraries.map(async (library) => {
+      try {
+        const res = await api.get(`/libraries/${library.id}/recent`)
+        return { id: library.id, items: (res.data.media || []) as any[] }
+      } catch {
+        onMissing()
+        return { id: library.id, items: [] as any[] }
+      }
+    }),
+  )
+  const summarized = await withPlaybackSummaries(recents.flatMap((row) => row.items))
+  const mediaEntries: Record<string, any[]> = {}
+  let offset = 0
+  for (const row of recents) {
+    mediaEntries[row.id] = summarized.slice(offset, offset + row.items.length)
+    offset += row.items.length
+  }
+  return mediaEntries
 }
 
 export default function Home() {
@@ -75,11 +107,11 @@ export default function Home() {
   const { t } = useTranslation()
   const toast = useToast()
   const router = useRouter()
-  const [libraries, setLibraries] = useState<Library[]>([])
-  const [libraryMedia, setLibraryMedia] = useState<Record<string, any[]>>({})
-  const [continueItems, setContinueItems] = useState<ContinueItem[]>([])
-  const [recentlyPlayedMusic, setRecentlyPlayedMusic] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+  const [remembered] = useState(() => rememberedHome<HomeRows>())
+  const [rows, setRows] = useState(remembered ?? NO_ROWS)
+  const { libraries, libraryMedia, continueItems, recentlyPlayedMusic } = rows
+  const rowsScopeRef = useRef<string | null>(null)
+  const [loading, setLoading] = useState(!remembered)
   const [loadError, setLoadError] = useState(false)
   const [playerOpen, setPlayerOpen] = useState(false)
   const [playerMedia, setPlayerMedia] = useState<MediaPlayerPayload | null>(null)
@@ -87,6 +119,7 @@ export default function Home() {
   const refreshBusyRef = useRef(false)
   const refreshQueuedRef = useRef(false)
   const playRequestRef = useRef(createRequestSequence())
+  const continueSequenceRef = useRef(createRequestSequence())
   const musicPlayer = useMusicPlayerOptional()
   const canEdit = canManageContent(user, account)
   const { isOffline } = useOffline()
@@ -110,59 +143,48 @@ export default function Home() {
       return
     }
     refreshBusyRef.current = true
+    const continueSequence = continueSequenceRef.current
     do {
       refreshQueuedRef.current = false
       let failed = false
+      const missing = () => {
+        failed = true
+        return null
+      }
+      const scope = homeScope()
+      const continueTicket = continueSequence.next()
+      const continueRequest = api.get<ContinueItem[]>('/playback/recent?limit=20').then(({ data }) => data || [], missing)
       try {
         const { data } = await api.get('/libraries')
         const libs: Library[] = data || []
-        setLibraries(libs)
-
-        const recents = await Promise.all(
-          libs.map(async (library) => {
-            try {
-              const res = await api.get(`/libraries/${library.id}/recent`)
-              return { id: library.id, items: (res.data.media || []) as any[] }
-            } catch {
-              failed = true
-              return { id: library.id, items: [] as any[] }
-            }
-          }),
-        )
-        const flat = recents.flatMap((row) => row.items)
-        const summarized = await withPlaybackSummaries(flat)
-        const mediaEntries: Record<string, any[]> = {}
-        let offset = 0
-        for (const row of recents) {
-          mediaEntries[row.id] = summarized.slice(offset, offset + row.items.length)
-          offset += row.items.length
-        }
-        setLibraryMedia(mediaEntries)
-
-        try {
-          const { data: recentData } = await api.get<ContinueItem[]>('/playback/recent?limit=20')
-          setContinueItems((recentData || []).filter(isContinueItem))
-        } catch {
-          failed = true
-        }
-
-        if (libs.some((library) => library.library_type === 'music')) {
-          try {
-            const { data: recentMusic } = await api.get('/music/recent', { params: { limit: 12 } })
-            setRecentlyPlayedMusic(recentMusic || [])
-          } catch {
-            setRecentlyPlayedMusic([])
-          }
-        } else {
-          setRecentlyPlayedMusic([])
-        }
+        const [recents, recentlyContinued, recentMusic] = await Promise.all([
+          loadRecents(libs, missing),
+          continueRequest,
+          libs.some((library) => library.library_type === 'music')
+            ? api.get('/music/recent', { params: { limit: 12 } }).then((res) => res.data || [], () => [])
+            : [],
+        ])
+        // All rows change in one step, or a library being scanned shows its placeholder row while the rest still loads
+        const continued = continueSequence.isCurrent(continueTicket) ? recentlyContinued?.filter(isContinueItem) : null
+        rowsScopeRef.current = failed ? null : scope
+        setRows((current) => ({
+          libraries: libs,
+          libraryMedia: recents,
+          continueItems: continued ?? current.continueItems,
+          recentlyPlayedMusic: recentMusic,
+        }))
       } catch {
         failed = true
       }
+      setLoading(false)
       setLoadError(failed)
     } while (refreshQueuedRef.current)
     refreshBusyRef.current = false
   }, [])
+
+  useEffect(() => {
+    if (rowsScopeRef.current) rememberHome(rowsScopeRef.current, rows)
+  }, [rows])
 
   const handlePlay = useCallback(
     async (opts: {
@@ -195,17 +217,7 @@ export default function Home() {
   )
 
   useEffect(() => {
-    if (offlineMode) {
-      setLoading(false)
-      return
-    }
-    let cancelled = false
-    void refreshHomeMedia().finally(() => {
-      if (!cancelled) setLoading(false)
-    })
-    return () => {
-      cancelled = true
-    }
+    if (!offlineMode) void refreshHomeMedia()
   }, [refreshHomeMedia, offlineMode])
 
   useEffect(() => {
@@ -240,12 +252,14 @@ export default function Home() {
     prevAudioTrackId.current = audioTrackId
   }, [audioTrackId, refreshHomeMedia])
 
-  // The row drops the card at once, and a failed request brings the server's row back
+  // The row drops the card at once, a refresh asked before the removal cannot bring it back, and a failed request can
   const hideFromContinue = useCallback(
     async (mediaId: string) => {
-      setContinueItems((items) => items.filter((item) => item.media_id !== mediaId))
+      continueSequenceRef.current.next()
+      setRows((current) => ({ ...current, continueItems: current.continueItems.filter((item) => item.media_id !== mediaId) }))
       try {
         await api.delete(`/playback/recent/${mediaId}`)
+        continueSequenceRef.current.next()
         toast.success('home.removedFromContinue')
       } catch {
         toast.error('home.removeFromContinueFailed')

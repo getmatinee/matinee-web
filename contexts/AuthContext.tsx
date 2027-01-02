@@ -169,6 +169,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const init = async () => {
       setLoading(true)
 
+      // Every page needs these two, and asking along with the status saves a slow connection two waits in a row
+      if (localStorage.getItem('user') && localStorage.getItem('token')) {
+        for (const path of ['/me/account', '/libraries']) void api.get(path).catch(() => {})
+      }
       let status = await refreshStatus()
       let attempt = 0
       // The browser has nothing to show without the server, so it keeps asking until an answer comes
