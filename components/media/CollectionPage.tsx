@@ -24,6 +24,7 @@ import { api } from '@/lib/api'
 import { useTranslation } from '@/lib/i18n'
 import { pinnedFirst, type LibrarySortValue } from '@/lib/librarySort'
 import { useMinBusy } from '@/lib/useMinBusy'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useToast } from '@/lib/useToast'
 import { findScrollParent } from '@/lib/scroll'
 
@@ -31,6 +32,7 @@ export interface CollectionRoute {
   selectedId: string | null
   open: (id: string) => void
   close: () => void
+  leaveMissing: () => void
 }
 
 export function useCollectionRoute(): CollectionRoute {
@@ -41,6 +43,8 @@ export function useCollectionRoute(): CollectionRoute {
     [pathname],
   )
   const close = useCallback(() => window.history.pushState(null, '', pathname), [pathname])
+  // Takes the entry out of the history, or Back would lead to it again
+  const leaveMissing = useCallback(() => window.history.replaceState(null, '', pathname), [pathname])
   // The same id arriving again is a re-render, and zeroing the scroller for it would throw a reader out mid-scroll
   const scrolledForRef = useRef<string | null>(null)
   useEffect(() => {
@@ -50,7 +54,7 @@ export function useCollectionRoute(): CollectionRoute {
     if (scroller) scroller.scrollTop = 0
     window.scrollTo(0, 0)
   }, [selectedId])
-  return useMemo(() => ({ selectedId, open, close }), [selectedId, open, close])
+  return useMemo(() => ({ selectedId, open, close, leaveMissing }), [selectedId, open, close, leaveMissing])
 }
 
 interface CollectionEntry {
@@ -65,6 +69,7 @@ interface CollectionListingOptions<T extends CollectionEntry> {
   endpoint: '/playlists' | '/lists'
   listKey: 'playlists' | 'lists'
   loadErrorMessage: string
+  missingMessage: string
   saveErrorMessage: string
   mapEntries?: (entries: T[]) => T[]
   isPinned: (entry: T) => boolean
@@ -77,6 +82,7 @@ export function useCollectionListing<T extends CollectionEntry>({
   endpoint,
   listKey,
   loadErrorMessage,
+  missingMessage,
   saveErrorMessage,
   mapEntries,
   isPinned,
@@ -132,8 +138,10 @@ export function useCollectionListing<T extends CollectionEntry>({
   useEffect(() => {
     if (loading || failed || !route.selectedId) return
     if (keepDeepLink?.(route.selectedId)) return
-    if (!entries.some((entry) => entry.id === route.selectedId)) route.close()
-  }, [loading, failed, entries, route, keepDeepLink])
+    if (entries.some((entry) => entry.id === route.selectedId)) return
+    route.leaveMissing()
+    toast.errorMessage(missingMessage)
+  }, [loading, failed, entries, route, keepDeepLink, missingMessage, toast])
 
   const createEntry = useCallback(
     async (name: string) => {
@@ -165,7 +173,7 @@ export function useCollectionListing<T extends CollectionEntry>({
     async (entry: T) => {
       try {
         await api.delete(`${endpoint}/${entry.id}`)
-        route.close()
+        route.leaveMissing()
         await load()
       } catch {
         toast.errorMessage(saveErrorMessage)
@@ -296,6 +304,7 @@ export function CollectionOverview({
   children,
 }: CollectionOverviewProps) {
   const { t } = useTranslation()
+  usePageTitle(title)
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const createBusy = useMinBusy()
@@ -390,6 +399,7 @@ export function CollectionHeader({
   facts?: ReactNode
   actions?: ReactNode
 }) {
+  usePageTitle(title)
   return (
     <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-10">
       {cover}

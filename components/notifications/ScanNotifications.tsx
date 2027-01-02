@@ -40,6 +40,7 @@ const SCHEDULE_NAME_KEYS: Record<string, string> = {
   trickplay_pregen: 'scheduledJobs.trickplayPregen.name',
   intro_detect: 'common.introDetection',
   maintenance: 'scheduledJobs.maintenance.name',
+  database_backup: 'scheduledJobs.databaseBackup.name',
 }
 
 function scheduleCurrentItem(schedule: JobSchedule): string | null {

@@ -17,7 +17,7 @@ const browserName = process.env.MATINEE_TEST_BROWSER || 'chromium'
 
 test(`subtitle menus and playback session transitions in ${browserName}`, {
   skip: !process.env.MATINEE_TEST_PLAYWRIGHT || !process.env.MATINEE_TEST_PLAYER_MEDIA,
-  timeout: 180_000,
+  timeout: 240_000,
 }, async (t) => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const require = createRequire(import.meta.url)
@@ -82,6 +82,8 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
           data = { autoplay_next: true, autoplay_countdown_seconds: 1 }
         } else if (url.pathname === '/api/playback/markers/credits-first') {
           data = { outro: { start: 8, end: 12 } }
+        } else if (url.pathname === '/api/playback/markers/credits-scene') {
+          data = { outro: { start: 0, end: 1.5 } }
         } else if (url.pathname.startsWith('/api/playback/next/')) {
           const fileId = url.pathname.split('/').at(-1)
           const nextId = fileId.endsWith('-first') ? fileId.replace(/-first$/, '-second') : fileId.endsWith('-second') ? fileId.replace(/-second$/, '-third') : null
@@ -107,6 +109,7 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
           streamEvents.push({ kind: 'mint', ...body })
           const encode = body.force_hls || body.subtitle_track_index != null || body.audio_track_index != null || body.media_file_id?.startsWith('hls-')
           data = { url: encode ? '/media/master.m3u8' : `/media/clip.mp4?file=${encodeURIComponent(body.media_file_id)}`, format: encode ? 'hls' : 'mp4', session_id: `session-${++count}`, attempt_id: body.previous_attempt_id ?? `attempt-${count}`, duration: 12 }
+          if (body.media_file_id === 'hls-cut') data.damaged_at_seconds = 5
           if (body.media_file_id?.startsWith('iphone-')) data.subtitles = [{ index: 3, language: 'eng', title: 'English', forced: false, url: '/media/english.vtt' }]
         } else if (/^\/api\/playback\/series\/[^/]+\/tracks$/.test(url.pathname)) {
           preferences.push({ series: url.pathname.split('/')[4], ...body })
@@ -563,6 +566,13 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
       await page.keyboard.press('m')
     })
 
+    await t.test('a key pressed with Ctrl is left to the browser', async () => {
+      await playing('ctrl-keys')
+      for (const key of ['Control+f', 'Control+m']) await page.keyboard.press(key)
+      await page.waitForTimeout(300)
+      assert.deepEqual(await page.evaluate(() => [document.fullscreenElement !== null, document.querySelector('video').muted]), [false, false])
+    })
+
     await t.test('the space bar toggles playback after a click on a button and presses one reached by keyboard', async () => {
       await playing('space-bar')
       const mute = page.getByRole('button', { name: /^(Mute|Unmute)$/ })
@@ -609,6 +619,57 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
         await pictureShown('hls-refused')
         assert.equal(await alert.count(), 0)
         assert.equal(openedFor('hls-refused'), 2)
+      } finally {
+        await page.unroute('**/media/index*.ts', refuse)
+      }
+    })
+
+    await t.test('a file that is cut off plays up to the damage, says where it ends and starts ahead of it on Retry', async () => {
+      const refuse = (route) => route.fulfill({ status: 422, json: { error: 'The file is damaged', code: 'player.fileDamaged', at_seconds: 8 } })
+      await page.route(/\/media\/index[45]\.ts/, refuse)
+      try {
+        await page.evaluate(() => window.renderPlayer('hls-damaged', true, null))
+        await pictureShown('hls-damaged')
+        await page.evaluate(() => {
+          const video = document.querySelector('video')
+          window.playedTo = 0
+          video.addEventListener('timeupdate', () => { window.playedTo = Math.max(window.playedTo, video.currentTime) })
+        })
+        const alert = page.getByRole('alert')
+        await alert.waitFor({ timeout: 15_000 })
+        assert.match(await alert.innerText(), /damaged or incomplete and ends at 0:08/)
+        assert.ok(await page.evaluate(() => window.playedTo) > 7, 'what was loaded ahead of the damage still plays')
+        assert.equal(openedFor('hls-damaged'), 1)
+        await alert.getByRole('button', { name: 'Retry', exact: true }).click()
+        await pictureShown('hls-damaged')
+        assert.equal(openedFor('hls-damaged'), 2)
+        assert.ok(await page.evaluate(() => document.querySelector('video').currentTime) < 4)
+      } finally {
+        await page.unroute(/\/media\/index[45]\.ts/, refuse)
+      }
+    })
+
+    await t.test('a start inside a damage the server already knows asks for no segment', async () => {
+      let segments = 0
+      const count = (route) => { if (openedFor('hls-cut')) segments++; return route.continue() }
+      await page.route('**/media/index*.ts', count)
+      try {
+        await page.evaluate(() => window.renderPlayer('hls-cut', true, null))
+        await page.getByRole('alert').filter({ hasText: 'ends at 0:05' }).waitFor({ timeout: 5000 })
+        await page.waitForTimeout(1500)
+        assert.deepEqual([openedFor('hls-cut'), segments], [1, 0])
+      } finally {
+        await page.unroute('**/media/index*.ts', count)
+      }
+    })
+
+    await t.test('a storage that stays offline is asked again and named at the end', async () => {
+      const refuse = (route) => route.fulfill({ status: 503, json: { error: 'offline', code: 'player.storageOffline' } })
+      await page.route('**/media/index*.ts', refuse)
+      try {
+        await page.evaluate(() => window.renderPlayer('hls-offline', true, null))
+        await page.getByRole('alert').filter({ hasText: 'The storage that holds this file' }).waitFor({ timeout: 60_000 })
+        assert.ok(openedFor('hls-offline') > 2, `${openedFor('hls-offline')} sessions opened`)
       } finally {
         await page.unroute('**/media/index*.ts', refuse)
       }
@@ -693,12 +754,24 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
       assert.equal(requests.at(-1).previous_attempt_id, undefined)
     })
 
-    await t.test('locked controls leave the keyboard only the padlock', async () => {
-      kidsMode = true
+    await t.test('Kids mode offers no switch the server would refuse', async () => {
       await page.evaluate(() => {
         localStorage.setItem('token', `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ exp: 4102444800 })).replace(/=+$/, '')}.test`)
         localStorage.setItem('user', JSON.stringify({ id: 'kid', username: 'kid', is_admin: false }))
       })
+      const shown = {}
+      for (kidsMode of [false, true]) {
+        await page.reload()
+        await page.waitForFunction(() => Boolean(window.renderPlayer))
+        await playing(`switches-${kidsMode}`)
+        await settingsButton.click()
+        await page.getByRole('combobox', { name: /^Audio/ }).waitFor()
+        shown[kidsMode] = await page.getByRole('switch').count()
+      }
+      assert.deepEqual(shown, { false: 2, true: 0 })
+    })
+
+    await t.test('locked controls leave the keyboard only the padlock', async () => {
       await page.reload()
       await page.waitForFunction(() => Boolean(window.renderPlayer))
       await playing('locked')
@@ -931,6 +1004,14 @@ test(`subtitle menus and playback session transitions in ${browserName}`, {
       const stopped = streamEvents.findLast((event) => event.kind === 'stop' && event.media_file_id === 'credits-first')
       assert.equal(stopped.current_time_seconds, 12)
       assert.equal(stopped.watched, true)
+    })
+    await t.test('skipping the credits keeps a scene that follows them', async () => {
+      await page.evaluate(() => window.renderPlayer('credits-scene', true, null))
+      await readyAt('credits-scene', 2)
+      await page.locator('video').evaluate((video) => { video.pause(); video.currentTime = 0.5 })
+      await page.getByRole('button', { name: 'Skip outro', exact: true }).click()
+      await page.waitForFunction(() => document.querySelector('video').currentTime > 1)
+      assert.ok(Math.abs(await page.locator('video').evaluate((video) => video.currentTime) - 1.5) < 0.3)
     })
     await t.test('a direct failure preserves pause and position and repeated failure requests HLS', async () => {
       await page.evaluate(() => window.renderPlayer('direct-recovery'))

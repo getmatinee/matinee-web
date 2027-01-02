@@ -34,6 +34,7 @@ interface TrackRowProps {
   durationSeconds?: number | null
   note?: ReactNode
   actions?: ReactNode
+  wideActions?: boolean
   onToggleWatched?: () => void
   drag?: DragRowProps
   dragging?: boolean
@@ -56,6 +57,7 @@ export default function TrackRow({
   durationSeconds,
   note,
   actions,
+  wideActions = false,
   onToggleWatched,
   drag,
   dragging = false,
@@ -141,11 +143,13 @@ export default function TrackRow({
       ) : (
         watched && <FiCheckCircle className="w-4 h-4 text-primary-300 shrink-0" />
       )}
-      {note ?? (
-        <span className="min-w-12 sm:min-w-14 text-right tabular-nums body-secondary shrink-0">
-          {durationSeconds != null ? formatDuration(durationSeconds) : ''}
-        </span>
-      )}
+      <span className={wideActions ? 'hidden sm:contents' : 'contents'}>
+        {note ?? (
+          <span className="min-w-12 sm:min-w-14 text-right tabular-nums body-secondary shrink-0">
+            {durationSeconds != null ? formatDuration(durationSeconds) : ''}
+          </span>
+        )}
+      </span>
       {actions}
     </li>
   )

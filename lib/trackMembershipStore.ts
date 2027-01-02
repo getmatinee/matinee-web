@@ -17,9 +17,17 @@ export interface TrackMembershipStore {
   useMembership(): Set<string> | null
 }
 
+const resets = new Set<(signedIn: boolean) => void>()
+
+// The marks belong to one account, and a signed-in one asks again at once for what is on screen
+export function resetTrackMemberships(signedIn: boolean): void {
+  for (const reset of resets) reset(signedIn)
+}
+
 export function createTrackMembershipStore(fetchIds: () => Promise<string[]>): TrackMembershipStore {
   let ids: Set<string> | null = null
   let inflight: Promise<void> | null = null
+  let account = 0
   const listeners = new Set<() => void>()
 
   function notify() {
@@ -28,24 +36,38 @@ export function createTrackMembershipStore(fetchIds: () => Promise<string[]>): T
 
   function ensureLoaded() {
     if (ids !== null || inflight) return
-    inflight = fetchIds()
+    const asked = account
+    const pending = fetchIds()
       .then((fetched) => {
+        if (asked !== account) return
         ids = new Set(fetched)
         notify()
       })
       .catch(() => {})
       .finally(() => {
-        inflight = null
+        if (inflight === pending) inflight = null
       })
+    inflight = pending
   }
 
   async function refresh(): Promise<void> {
+    const asked = account
     try {
-      ids = new Set(await fetchIds())
+      const fetched = await fetchIds()
+      if (asked !== account) return
+      ids = new Set(fetched)
       notify()
     } catch {
     }
   }
+
+  resets.add((signedIn) => {
+    account++
+    ids = null
+    inflight = null
+    notify()
+    if (signedIn && listeners.size > 0) ensureLoaded()
+  })
 
   // Replaced rather than mutated so useSyncExternalStore sees a new snapshot and every mounted button re-renders
   function set(mediaFileId: string, member: boolean) {

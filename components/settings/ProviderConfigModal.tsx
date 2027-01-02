@@ -14,7 +14,6 @@ import { isMaskedSecret } from '@/lib/maskedSecret'
 import { canTestSecret, nextSecretValue } from '@/lib/secretField'
 import type { ProviderKeyStatus } from '@/lib/metadataProviders'
 import { useTranslation } from '@/lib/i18n'
-import { useToast } from '@/lib/useToast'
 import { blurOnEnter } from '@/lib/useAutosave'
 import { Button } from '@/components/ui/Button'
 import { SecretInput } from '@/components/ui/SecretInput'
@@ -127,7 +126,6 @@ export default function ProviderConfigModal({
   onClearSecret,
 }: ProviderConfigModalProps) {
   const { t } = useTranslation()
-  const toast = useToast()
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<TestResult | null>(null)
 
@@ -162,12 +160,8 @@ export default function ProviderConfigModal({
     try {
       const { data } = await api.post(`/settings/metadata/test/${provider}`, payload)
       setTestResult(data)
-      if (data.valid) toast.success('toast.providerValid', { provider: providerLabel })
-      else toast.error('toast.providerInvalid', { provider: providerLabel })
     } catch (error) {
-      const message = getApiErrorMessage(error, t('toast.providerInvalid', { provider: providerLabel }))
-      setTestResult({ valid: false, message })
-      toast.errorMessage(message)
+      setTestResult({ valid: false, message: getApiErrorMessage(error, '') })
     } finally {
       setTesting(false)
     }
@@ -226,8 +220,8 @@ export default function ProviderConfigModal({
               </Button>
             </div>
             {testResult ? (
-              <p className={`mt-2 text-sm ${testResult.valid ? 'text-success-300' : 'text-danger-300'}`}>
-                {testResult.message || t(testResult.valid ? 'metadataSettings.valid' : 'metadataSettings.invalid')}
+              <p role="status" className={`mt-2 text-sm ${testResult.valid ? 'text-success-300' : 'text-danger-300'}`}>
+                {testResult.message || t(testResult.valid ? 'toast.providerValid' : 'toast.providerInvalid', { provider: providerLabel })}
               </p>
             ) : (
               link && (

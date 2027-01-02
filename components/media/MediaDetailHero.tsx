@@ -10,6 +10,7 @@
 import Image from 'next/image'
 import type { CSSProperties, ReactNode } from 'react'
 import { HeroTitle } from '@/components/ui/Typography'
+import { usePageTitle } from '@/lib/usePageTitle'
 import Overview from '@/components/media/Overview'
 import CoverPlaceholder from '@/components/media/CoverPlaceholder'
 
@@ -51,6 +52,7 @@ export default function MediaDetailHero({
   compact = false,
   children,
 }: MediaDetailHeroProps) {
+  usePageTitle(title)
   const square = artShape === 'square'
   const art = posterUrl ? (
     <Image src={posterUrl} alt="" fill sizes="224px" className="object-cover object-top" onError={onArtError} unoptimized />

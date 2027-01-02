@@ -11,6 +11,7 @@ import { ReactNode, useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTranslation } from '@/lib/i18n'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { PageTitle } from '@/components/ui/Typography'
 import { Tabs } from '@/components/ui/Tabs'
 
@@ -30,6 +31,8 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const { user, account } = useAuth()
   const { t } = useTranslation()
+  const activeTab = TABS.find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
+  usePageTitle(t(activeTab?.labelKey ?? 'serverSettings.title'))
 
   useEffect(() => {
     if (user && (!user.is_admin || account.kidsModeActive)) {
@@ -48,7 +51,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       <nav aria-label={t('serverSettings.title')}>
         <Tabs
           items={TABS.map((tab) => ({ id: tab.href, href: tab.href, label: t(tab.labelKey) }))}
-          active={TABS.find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))?.href ?? ''}
+          active={activeTab?.href ?? ''}
         />
       </nav>
 

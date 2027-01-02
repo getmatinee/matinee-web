@@ -6,7 +6,6 @@
 // Single choke point for progress reporting, PUT online and queued for a batch sync offline or when the PUT fails
 
 import { api, getSessionScope, getAuthToken, getApiUrl } from '@/lib/api'
-import { isNativeApp } from '@/lib/runtimeConfig'
 import { queueProgress } from '@/lib/offline/progressQueue'
 
 export interface PlaybackReport {
@@ -36,18 +35,15 @@ export async function reportPlayback(report: PlaybackReport): Promise<PlaybackSt
   const expectedSession = scope ? { scope, token: getAuthToken()!, baseURL: getApiUrl() } : undefined
   const queueable = { ...report }
   delete queueable.stopped
-  if (isNativeApp() && offline) {
+  if (offline) {
     await queueProgress(queueable, scope)
     return undefined
   }
   try {
     const { data } = await api.put('/playback/state', report, { expectedSession })
     return data as PlaybackStateResponse
-  } catch (error) {
-    if (isNativeApp()) {
-      await queueProgress(queueable, scope)
-      return undefined
-    }
-    throw error
+  } catch {
+    await queueProgress(queueable, scope)
+    return undefined
   }
 }

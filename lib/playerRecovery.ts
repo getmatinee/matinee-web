@@ -67,12 +67,33 @@ export function stoppedByAdminError(err: unknown): boolean {
   return response?.status === 403 && response.data?.code === STOPPED_BY_ADMIN
 }
 
-// Codes of the server that are catalog keys of their own, where a busy server is the only one a later attempt can clear
-const REASON_CODES = ['detailCommon.fileMissing', 'player.fileUnreadable', 'player.transcodeFailed', 'player.serverBusy']
+// The file is cut off or damaged, and no conversion gets past that point
+export const FILE_DAMAGED = 'player.fileDamaged'
+
+// Codes of the server that are catalog keys of their own, where a later attempt clears only a busy server and an offline storage
+const REASON_CODES = ['detailCommon.fileMissing', 'player.fileUnreadable', 'player.transcodeFailed', 'player.storageFull', FILE_DAMAGED, 'player.serverBusy', 'player.storageOffline']
+const PASSING_CODES = ['player.serverBusy', 'player.storageOffline']
 
 export function failureReason(code: unknown): { key: string; final: boolean } | null {
   if (typeof code !== 'string' || !REASON_CODES.includes(code)) return null
-  return { key: code, final: code !== 'player.serverBusy' }
+  return { key: code, final: !PASSING_CODES.includes(code) }
+}
+
+// Opening this close to the damage would run into it before the first picture
+const DAMAGE_MARGIN_SECONDS = 10
+
+export function endsInDamage(damagedAt: number | null, position: number): boolean {
+  return damagedAt !== null && position >= damagedAt - DAMAGE_MARGIN_SECONDS
+}
+
+// Where another try starts after the damage ended playback, far enough ahead of it to play and to seek back from
+export function positionBeforeDamage(damagedAt: number): number {
+  return Math.max(0, damagedAt - 60)
+}
+
+// Seconds into the file at which a damaged source ends, null when the server named none
+export function damagedAtSeconds(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
 // Anything the server refused for good has a status below 500, while a server that restarts gives none or a 5xx
@@ -106,13 +127,18 @@ export async function streamLimitFromLoaderResponse(details: unknown): Promise<s
   return limit == null ? '' : String(limit)
 }
 
-// Empty when the refused segment's body names no catalog key
-export async function loaderErrorCode(details: unknown): Promise<string> {
-  const code = (await loaderResponseBody(details))?.code
-  return typeof code === 'string' ? code : ''
+// The code is empty when the refused segment's body names no catalog key
+export async function loaderError(details: unknown): Promise<{ code: string; damagedAt: number | null }> {
+  const body = await loaderResponseBody(details)
+  return { code: typeof body?.code === 'string' ? body.code : '', damagedAt: damagedAtSeconds(body?.at_seconds) }
 }
 
 const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
+
+// Ctrl+F and the like belong to the browser
+export function isBrowserShortcut(event: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey
+}
 
 // The seek bar gives up its arrow keys, since its own step is a tenth of a second
 export function controlKeepsKey(target: EventTarget | null, key: string, keyboardFocus: boolean): boolean {

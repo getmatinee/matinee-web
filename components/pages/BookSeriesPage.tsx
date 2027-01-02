@@ -72,6 +72,8 @@ export default function BookSeriesPage({ name, libraryId }: BookSeriesPageProps)
     )
   }
 
+  if (!loading && books.length === 0) return <EmptyState>{t('bookSeries.notFound')}</EmptyState>
+
   return (
     <div className="space-y-12 pb-24">
       <MediaDetailHero

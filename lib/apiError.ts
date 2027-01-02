@@ -38,6 +38,11 @@ export function getApiErrorMessage(
   return fallback
 }
 
+export function apiErrorCode(error: unknown): string | undefined {
+  const code = (error as { response?: { data?: { code?: unknown } } } | null)?.response?.data?.code
+  return typeof code === 'string' ? code : undefined
+}
+
 // Undefined means a network failure
 export function apiErrorStatus(error: unknown): number | undefined {
   return (error as { response?: { status?: number } })?.response?.status

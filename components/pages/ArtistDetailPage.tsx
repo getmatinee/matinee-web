@@ -87,6 +87,10 @@ export default function ArtistDetailPage({ name, libraryId }: ArtistDetailPagePr
       ? t('artists.born', { year: String(artist.born_year) })
       : null
 
+  // The server answers an unknown name with the name alone
+  const unknown = artist !== null && Object.entries(artist).every(([field, value]) => field === 'name' || !value)
+  if (unknown && !loading && !failed && albums.length === 0) return <EmptyState>{t('artist.notFound')}</EmptyState>
+
   return (
     <div className="space-y-12 pb-24">
       <MediaDetailHero

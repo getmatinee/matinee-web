@@ -13,6 +13,7 @@ import {
   isDoubleTap,
   mouseClick,
   NO_TAP_SEEK,
+  outroSkipTarget,
   SEEK_STEP_SECONDS,
   seekZoneFor,
   TAP_WINDOW_MS,
@@ -89,4 +90,15 @@ test('a double click needs two clicks inside the window, and a third starts a ne
   assert.deepEqual(second, { double: true, lastAt: 0 })
   assert.equal(mouseClick(second.lastAt, 1100 + TAP_WINDOW_MS).double, false)
   assert.equal(mouseClick(1000, 1000 + TAP_WINDOW_MS + 1).double, false)
+})
+
+test('skipping the credits keeps a scene that follows them', () => {
+  assert.equal(outroSkipTarget(5400, 5520), 5400)
+  assert.equal(outroSkipTarget(5400, 5411), 5400)
+})
+
+test('skipping credits that run to the end finishes the title', () => {
+  assert.equal(outroSkipTarget(5400, 5410), 5410)
+  assert.equal(outroSkipTarget(5400, 5400), 5400)
+  assert.equal(outroSkipTarget(5405, 5400), 5400)
 })

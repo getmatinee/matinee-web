@@ -34,6 +34,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch'
 import { useMusicPlayerOptional } from '@/contexts/MusicPlayerContext'
 import { useTranslation } from '@/lib/i18n'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const VideoPlayerModal = dynamic(() => import('@/components/player/VideoPlayerModal'), { ssr: false })
 
@@ -44,6 +45,7 @@ function SearchPageContent() {
   const { t } = useTranslation()
   const musicPlayer = useMusicPlayerOptional()
   const query = searchParams.get('q')?.trim() || ''
+  usePageTitle(query && t('search.resultsFor', { query }))
   const router = useRouter()
   const [playing, setPlaying] = useState<SearchEpisode | null>(null)
   const { results: found, loading, failed, searched, retry } = useDebouncedSearch(query, {

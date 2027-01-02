@@ -286,6 +286,7 @@ export default function NowPlayingView({
             onClick={() => setView((v) => (v === 'queue' ? 'cover' : 'queue'))}
             title={t('player.upNext')}
             aria-label={t('player.upNext')}
+            aria-pressed={view === 'queue'}
             className={view === 'queue' ? 'text-primary-300' : 'text-ink-60! hover:text-white!'}
           >
             <FiList className="w-5 h-5" />
@@ -299,6 +300,7 @@ export default function NowPlayingView({
               onClick={() => setView((v) => (v === 'lyrics' ? 'cover' : 'lyrics'))}
               title={t('player.lyrics')}
               aria-label={t('player.lyrics')}
+              aria-pressed={view === 'lyrics'}
               className={view === 'lyrics' ? 'text-primary-300' : 'text-ink-60! hover:text-white!'}
             >
               <FiFileText className="w-5 h-5" />
@@ -441,7 +443,7 @@ function SleepOption({
   onSelect: () => void
 }) {
   return (
-    <MenuItem active={active} onClick={onSelect} className="flex items-center justify-between">
+    <MenuItem active={active} aria-pressed={active} onClick={onSelect} className="flex items-center justify-between">
       {label}
       {active && <FiCheck className="w-4 h-4" />}
     </MenuItem>

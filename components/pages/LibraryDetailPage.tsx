@@ -21,6 +21,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { apiErrorStatus } from '@/lib/apiError'
 import { isAudioLibrary } from '@/lib/mediaTypes'
 import { useTranslation } from '@/lib/i18n'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { api, fetchAllPages } from '@/lib/api'
 import { useLibraryJobEnd } from '@/lib/useLibraryJobs'
 import { useOffline } from '@/lib/offline/OfflineProvider'
@@ -51,6 +52,7 @@ export default function LibraryDetailPage({ libraryId, initialSort, initialGenre
   const { isOffline } = useOffline()
   const [library, setLibrary] = useState<any>(null)
   const [libLoading, setLibLoading] = useState(true)
+  usePageTitle(library?.name)
   const [libFailed, setLibFailed] = useState(false)
   const [libReloadKey, setLibReloadKey] = useState(0)
   const [musicTab, setMusicTab] = useState<'albums' | 'artists'>('albums')

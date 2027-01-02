@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FiSettings } from 'react-icons/fi'
 import { api } from '@/lib/api'
+import { formatBytes } from '@/lib/format'
 import { loadServerSettings, saveServerSettings, type SettingsBlob } from '@/lib/serverSettings'
 import { clampNumberInput } from '@/lib/numberRange'
 import { blurOnEnter } from '@/lib/useAutosave'
@@ -108,10 +109,20 @@ const JOBS: JobDescriptor[] = [
     intervalOwner: 'jobs',
     intervalField: 'maintenance_interval_hours',
   },
+  {
+    id: 'database_backup',
+    nameKey: 'scheduledJobs.databaseBackup.name',
+    descKey: 'scheduledJobs.databaseBackup.desc',
+    configurable: true,
+    enableOwner: 'jobs',
+    enableField: 'database_backup_enabled',
+    intervalOwner: 'jobs',
+    intervalField: 'database_backup_interval_hours',
+  },
 ]
 
 export default function ScheduledJobsPanel() {
-  const { t } = useTranslation()
+  const { t, languageTag } = useTranslation()
   const { formatDateTime } = useDateTimeFormat()
   const toast = useToast()
   const { isBusy, run } = useMinBusySet()
@@ -176,10 +187,15 @@ export default function ScheduledJobsPanel() {
     )
   }
 
+  const keptCopies = Number(settings.jobs.database_backup_keep) || 7
+
   return (
     <SettingsSection plain title={t('scheduledJobs.tabTitle')}>
       {JOBS.map((job) => {
         const status = schedules.find((s) => s.id === job.id)
+        // The server lists no backup job when it runs on PostgreSQL
+        if (job.id === 'database_backup' && !status) return null
+        const copies = job.id === 'database_backup' ? Number(status?.extra?.copies) || 0 : 0
         const enabled = Boolean(settings[job.enableOwner]?.[job.enableField] ?? status?.enabled)
         const interval = Number(settings[job.intervalOwner]?.[job.intervalField]) || 0
         return (
@@ -195,6 +211,15 @@ export default function ScheduledJobsPanel() {
                 {status?.last_run ? t('scheduledJobs.lastRun', { date: formatDateTime(status.last_run) }) : t('scheduledJobs.never')}
                 {status?.next_run && enabled && `, ${t('scheduledJobs.nextRun', { date: formatDateTime(status.next_run) })}`}
               </p>
+              {copies > 0 && (
+                <p className="caption break-words">
+                  {t(copies === 1 ? 'scheduledJobs.databaseBackup.copiesOne' : 'scheduledJobs.databaseBackup.copies', {
+                    count: String(copies),
+                    size: formatBytes(Number(status?.extra?.total_bytes), { locale: languageTag }),
+                    folder: String(status?.extra?.folder ?? ''),
+                  })}
+                </p>
+              )}
               {job.id === 'trickplay_pregen' && status?.extra && status.running && (
                 <p className="caption">
                   {t('scheduledJobs.trickplayPregen.progress', {
@@ -266,6 +291,31 @@ export default function ScheduledJobsPanel() {
           </div>
         )
       })}
+
+      <Dialog
+        open={configuring === 'database_backup'}
+        onClose={() => setConfiguring(null)}
+        title={t('scheduledJobs.databaseBackup.name')}
+        size="md"
+      >
+        <SettingRow as="label" compact label={t('scheduledJobs.databaseBackup.keep')} hint={t('scheduledJobs.databaseBackup.keepHint')}>
+          <Input
+            key={keptCopies}
+            type="number"
+            fullWidth={false}
+            min={1}
+            max={60}
+            defaultValue={keptCopies}
+            onBlur={(e) => {
+              const next = Math.round(clampNumberInput(e.currentTarget, keptCopies))
+              e.currentTarget.value = String(next)
+              if (next !== keptCopies) void saveField('jobs', 'database_backup_keep', next)
+            }}
+            onKeyDown={blurOnEnter}
+            className="w-20"
+          />
+        </SettingRow>
+      </Dialog>
 
       <Dialog
         open={configuring === 'trickplay_pregen'}

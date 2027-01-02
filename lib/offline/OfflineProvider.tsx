@@ -65,7 +65,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!isNativeApp() || isOffline || !foreground || !owner) return
+    if (isOffline || !foreground || !owner) return
     return startProgressSync(flushProgressQueue, getSessionScope)
   }, [isOffline, foreground, owner])
 

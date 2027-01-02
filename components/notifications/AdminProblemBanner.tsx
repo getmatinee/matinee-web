@@ -25,6 +25,7 @@ const PROBLEM_PAGES: Record<string, string> = {
   library_watch: '/settings/libraries',
   disk_space: '/settings/playback',
   email: '/settings/email',
+  database_backup: '/settings/libraries',
 }
 
 // Byte counts arrive raw, so every language formats them the same way

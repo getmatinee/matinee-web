@@ -19,6 +19,13 @@ const ZONE_FRACTION = 0.35
 // Taps this close to the bottom belong to the scrubber and its buttons, easy to reach past when the controls are hidden
 const BOTTOM_RESERVE_PX = 88
 
+const SCENE_AFTER_CREDITS_SECONDS = 10
+
+// Lands behind the credits when a scene follows them, and at the end of the file otherwise
+export function outroSkipTarget(outroEnd: number, duration: number): number {
+  return duration - outroEnd > SCENE_AFTER_CREDITS_SECONDS ? outroEnd : duration
+}
+
 export type SeekZone = 'back' | 'forward' | 'none'
 
 // Measures y from the top of the same box

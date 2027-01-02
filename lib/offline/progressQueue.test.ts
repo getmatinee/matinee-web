@@ -15,7 +15,7 @@ beforeEach(() => {
   store.set('user', JSON.stringify({ id: 'queue-user' }))
   store.set('token', 'queue-token')
   Object.assign(globalThis, {
-    localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) },
+    localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value), removeItem: (key: string) => store.delete(key) },
     window: { location: { origin: 'https://queue.test', port: '' } },
   })
 })

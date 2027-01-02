@@ -116,6 +116,7 @@ function PlaylistsPageInner() {
     endpoint: '/playlists',
     listKey: 'playlists',
     loadErrorMessage: t('playlists.loadFailed'),
+    missingMessage: t('playlists.notFound'),
     saveErrorMessage: t('common.changeSaveFailed'),
     mapEntries,
     isPinned: isPinnedPlaylist,
@@ -431,6 +432,7 @@ function PlaylistsPageInner() {
                   albumHref={row.track.album_id ? mediaDetailPath('music', row.track.album_id) : undefined}
                   durationSeconds={row.track.duration_seconds}
                   {...dragProps(row)}
+                  wideActions={editing && Boolean(selected.owner)}
                   actions={
                     editing && selected.owner ? (
                       editActions(row, idx)
@@ -454,6 +456,7 @@ function PlaylistsPageInner() {
                   durationSeconds={row.track.duration_seconds}
                   note={<Badge className="shrink-0">{t('playlists.unavailable')}</Badge>}
                   {...dragProps(row)}
+                  wideActions={editing && Boolean(selected.owner)}
                   actions={editing && selected.owner ? editActions(row, idx) : undefined}
                 />
               ) : (
@@ -472,6 +475,7 @@ function PlaylistsPageInner() {
                     </Badge>
                   }
                   {...dragProps(row)}
+                  wideActions={editing && Boolean(selected.owner)}
                   actions={editing && selected.owner ? editActions(row, idx) : undefined}
                 />
               ),

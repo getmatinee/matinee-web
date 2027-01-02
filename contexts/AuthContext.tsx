@@ -15,6 +15,7 @@ import { reloadAfterWait, resolveBootStatus, statusRetryDelayMs } from '@/lib/bo
 import { isNativeApp } from '@/lib/runtimeConfig'
 import { currentDeviceIdentity, registerDeviceIdentity } from '@/lib/deviceIdentity'
 import { rememberAccountKids, storedAccountKids } from '@/lib/kidsMode'
+import { resetTrackMemberships } from '@/lib/trackMembershipStore'
 
 interface User {
   id: string
@@ -98,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     authenticationAttempt.current++
     invalidateApiCache('')
+    resetTrackMemberships(false)
     clearAssetToken()
     localStorage.removeItem('token')
     localStorage.removeItem('refresh_token')
@@ -259,6 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const storedToken = localStorage.getItem('token')
       if (event.key === null || event.key === 'user' || !storedToken) {
         invalidateApiCache('')
+        resetTrackMemberships(Boolean(storedUser && storedToken))
         clearAssetToken()
       }
       try {
@@ -319,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else localStorage.removeItem('refresh_token')
     localStorage.setItem('user', JSON.stringify(newUser))
     void ensureAssetToken()
+    resetTrackMemberships(true)
     setUser(newUser)
     setToken(sessionToken)
     setNeedsSetup(false)

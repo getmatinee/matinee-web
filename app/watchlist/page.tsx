@@ -76,6 +76,7 @@ function WatchlistPageInner() {
     endpoint: '/lists',
     listKey: 'lists',
     loadErrorMessage: t('watchlist.loadFailed'),
+    missingMessage: t('watchlist.notFound'),
     saveErrorMessage: t('common.changeSaveFailed'),
     isPinned: isPinnedList,
     sort,

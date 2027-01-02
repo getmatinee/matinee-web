@@ -6,7 +6,6 @@
 // Shared progress reporting of the audio and video players, from the save cadence and paused keep-alive to the expired verdict and resume loading
 
 import { api } from '@/lib/api'
-import { isNativeApp } from '@/lib/runtimeConfig'
 import { getQueuedProgress } from '@/lib/offline/progressQueue'
 import type { QueuedProgress } from '@/lib/offline/progressQueueCore'
 import { reportPlayback } from '@/lib/offline/playbackReporter'
@@ -125,7 +124,7 @@ export function resumeFromQueued(entry: Pick<QueuedProgress, 'current_time_secon
   return { currentTime: entry.current_time_seconds > 0 && !entry.watched ? entry.current_time_seconds : 0 }
 }
 
-// Falls back to the offline queue in the native shell when the server is unreachable. Watched titles restart at zero
+// Falls back to the queued progress when the server is unreachable. Watched titles restart at zero
 export async function fetchResumeState(fileId: string, timeoutMs?: number): Promise<ResumeState | null> {
   try {
     const { data } = await api.get(`/playback/state/${fileId}`, timeoutMs ? { timeout: timeoutMs } : undefined)
@@ -134,7 +133,6 @@ export async function fetchResumeState(fileId: string, timeoutMs?: number): Prom
       durationSeconds: data?.duration_seconds || undefined,
     }
   } catch {
-    if (!isNativeApp()) return null
     return resumeFromQueued(await getQueuedProgress(fileId).catch(() => undefined))
   }
 }

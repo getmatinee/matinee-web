@@ -203,6 +203,7 @@ function NavigationInner({ isMobile = false, onClose, onAddLibrary }: Navigation
                       href={libraryDetailPath(library.id)}
                       onClick={isMobile ? onClose : undefined}
                       title={isCollapsed ? library.name : undefined}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`flex items-center gap-3 py-2 min-h-9.5 rounded-control text-sm transition-colors ${
                         isCollapsed ? 'justify-center px-2' : 'px-3'
                       } ${showLibraryMenu ? 'pr-9' : ''} ${
@@ -355,6 +356,7 @@ function NavLink({
       href={href}
       onClick={onClick}
       title={collapsed ? String(children) : undefined}
+      aria-current={isActive ? 'page' : undefined}
       className={`flex items-center gap-3 py-2 min-h-9.5 rounded-control text-sm transition-colors ${
         collapsed ? 'justify-center px-2' : 'px-3'
       } ${isActive ? 'bg-primary-tint-20 text-white' : 'text-ink-70 hover:bg-fill'} ${className}`}

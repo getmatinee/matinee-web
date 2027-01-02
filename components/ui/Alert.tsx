@@ -27,7 +27,7 @@ export function Alert({
   className?: string
   children: ReactNode
 }) {
-  return <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('rounded-control border p-3 text-sm', TONES[tone], className)}>{children}</div>
+  return <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('rounded-control border p-3 text-sm break-words', TONES[tone], className)}>{children}</div>
 }
 
 export function RetryAlert({
@@ -43,7 +43,7 @@ export function RetryAlert({
 }) {
   return (
     <Alert tone="danger" className={cn('flex items-center justify-between gap-3', className)}>
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
           {retryLabel}

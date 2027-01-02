@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
 import { api } from '@/lib/api'
 import { getApiErrorMessage } from '@/lib/apiError'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTranslation } from '@/lib/i18n'
 import { cn } from '@/lib/cn'
@@ -26,6 +27,7 @@ type Step = 'secret' | 'email' | 'verify' | 'profile'
 function RegisterForm() {
   const { allowSelfRegistration, requireRegistrationSecret, needsSetup, completeRegistration } = useAuth()
   const { t, locale } = useTranslation()
+  usePageTitle(t('register.title'))
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -38,6 +40,7 @@ function RegisterForm() {
   const [lastName, setLastName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [refusedLink, setRefusedLink] = useState(() => searchParams.get('error'))
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -63,6 +66,7 @@ function RegisterForm() {
   const handleSecret = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setRefusedLink(null)
     setLoading(true)
     try {
       const { data } = await api.post('/auth/registration/validate-secret', { secret })
@@ -78,6 +82,7 @@ function RegisterForm() {
   const handleEmail = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setRefusedLink(null)
     setLoading(true)
     try {
       const { data } = await api.post('/auth/registration/start', {
@@ -131,6 +136,7 @@ function RegisterForm() {
   if (!allowSelfRegistration) return null
 
   const steps: Step[] = requireRegistrationSecret ? ['secret', 'email', 'verify', 'profile'] : ['email', 'verify', 'profile']
+  const notice = error || (refusedLink && t(refusedLink === 'too_many_attempts' ? 'errors.tooManyAttempts' : 'errors.resetLinkInvalid'))
   const stepIndex = Math.max(0, steps.indexOf(step))
 
   return (
@@ -145,9 +151,9 @@ function RegisterForm() {
         ))}
       </div>
 
-      {error && (
+      {notice && (
         <Alert tone="danger" className="mb-4">
-          {error}
+          {notice}
         </Alert>
       )}
 

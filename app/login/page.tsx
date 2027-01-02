@@ -19,7 +19,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useBrand } from '@/contexts/BrandContext'
 import { useTranslation } from '@/lib/i18n'
 import { AuthCard, AuthFooter, AuthFrame, AuthLogo } from '@/components/layout/AuthFrame'
-import { getApiErrorMessage } from '@/lib/apiError'
+import { apiErrorCode, getApiErrorMessage } from '@/lib/apiError'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { authReturnPath, loginPath, rememberAuthReturn } from '@/lib/authRedirect'
 
 function LoginForm() {
@@ -38,6 +39,7 @@ function LoginForm() {
   const [native, setNative] = useState(false)
   const { displayName } = useBrand()
   const { t } = useTranslation()
+  usePageTitle(t(needsSetup ? 'login.createAdminTitle' : 'login.title'))
   const searchParams = useSearchParams()
   useEffect(() => {
     if (!isNativeApp()) return
@@ -111,6 +113,11 @@ function LoginForm() {
       }
       router.replace(destination)
     } catch (err: any) {
+      if (ticket && apiErrorCode(err) === 'errors.ssoTicketInvalid') {
+        setTicket(null)
+        setTwoFARequired(false)
+        setTotpCode('')
+      }
       setError(getApiErrorMessage(err, t('login.genericError'), t))
     } finally {
       setLoading(false)

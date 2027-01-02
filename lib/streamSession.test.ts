@@ -104,3 +104,15 @@ test('a subtitle that cannot be resolved is left out instead of failing the vide
   assert.deepEqual(sources.map((source) => source.language), ['fre'])
   assert.deepEqual(await localSubtitleSources(undefined, localMedia), [])
 })
+
+test('a session of a file known to be damaged says where it ends', async () => {
+  const original = api.request
+  let data: Record<string, unknown> = { session_id: 'cut', url: '/stream/cut', format: 'hls', damaged_at_seconds: 1234 }
+  api.request = (() => Promise.resolve({ data })) as typeof api.request
+  try {
+    const cache = new StreamSessionCache({ request: () => ({ quality: 'original' }), onError: () => {} })
+    assert.equal((await cache.ensure('cut'))?.damagedAt, 1234)
+    data = { session_id: 'whole', url: '/stream/whole', format: 'hls' }
+    assert.equal((await cache.ensure('whole'))?.damagedAt, null)
+  } finally { api.request = original }
+})

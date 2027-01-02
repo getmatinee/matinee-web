@@ -8,15 +8,44 @@
 import { api, getSessionScope, getAuthToken, getApiUrl } from '@/lib/api'
 import { apiErrorStatus, isServerRefusal } from '@/lib/apiError'
 import { readJsonFile, writeJsonFile, OFFLINE_DIR } from '@/lib/native/capacitor'
-import { createProgressQueue, permanentRejection, type QueuedProgress } from '@/lib/offline/progressQueueCore'
+import { isNativeApp } from '@/lib/runtimeConfig'
+import { createProgressQueue, permanentRejection, type ProgressDocument, type QueuedProgress } from '@/lib/offline/progressQueueCore'
 
 const PROGRESS_PATH = `${OFFLINE_DIR}/progress.json`
+const BROWSER_KEY = 'matinee.progressQueue'
+
+// Without browser storage the queue lasts until the page closes
+function readBrowserQueue(): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(BROWSER_KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+function writeBrowserQueue(document: ProgressDocument): void {
+  const waiting = Object.values(document.scopes).some((entries) => Object.keys(entries).length > 0)
+  try {
+    if (waiting) localStorage.setItem(BROWSER_KEY, JSON.stringify(document))
+    else localStorage.removeItem(BROWSER_KEY)
+  } catch {
+  }
+}
+
 const queue = createProgressQueue({
-  read: () => readJsonFile(PROGRESS_PATH).catch((error) => {
-    if (error instanceof SyntaxError) return null
-    throw error
-  }),
-  write: (document) => writeJsonFile(PROGRESS_PATH, document),
+  read: async () => {
+    if (!isNativeApp()) return readBrowserQueue()
+    try {
+      return await readJsonFile(PROGRESS_PATH)
+    } catch (error) {
+      if (error instanceof SyntaxError) return null
+      throw error
+    }
+  },
+  write: async (document) => {
+    if (isNativeApp()) await writeJsonFile(PROGRESS_PATH, document)
+    else writeBrowserQueue(document)
+  },
 })
 
 export async function queueProgress(entry: Omit<QueuedProgress, 'client_timestamp'>, scope: string | null): Promise<void> {

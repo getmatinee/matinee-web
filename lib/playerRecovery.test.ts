@@ -10,12 +10,16 @@ import test from 'node:test'
 
 import {
   controlKeepsKey,
+  damagedAtSeconds,
+  endsInDamage,
   failureReason,
+  isBrowserShortcut,
   isSlowWait,
-  loaderErrorCode,
+  loaderError,
   mediaErrorStep,
   networkErrorStep,
   newPlaybackWait,
+  positionBeforeDamage,
   retriesLeft,
   sessionFailure,
   stoppedByAdminError,
@@ -82,11 +86,11 @@ test('an administrative stop is told apart from other session failures', () => {
   assert.equal(stoppedByAdminError(null), false)
 })
 
-test('the server names the reason of a failure, and only a busy one is worth another attempt', () => {
-  for (const key of ['detailCommon.fileMissing', 'player.fileUnreadable', 'player.transcodeFailed']) {
+test('the server names the reason of a failure, and only a busy server and an offline storage are worth another attempt', () => {
+  for (const key of ['detailCommon.fileMissing', 'player.fileUnreadable', 'player.transcodeFailed', 'player.storageFull', 'player.fileDamaged']) {
     assert.deepEqual(failureReason(key), { key, final: true })
   }
-  assert.deepEqual(failureReason('player.serverBusy'), { key: 'player.serverBusy', final: false })
+  for (const key of ['player.serverBusy', 'player.storageOffline']) assert.deepEqual(failureReason(key), { key, final: false })
 })
 
 test('a code that is no reason of a failed stream is left to the generic text', () => {
@@ -96,6 +100,8 @@ test('a code that is no reason of a failed stream is left to the generic text', 
 for (const { name, err, want } of [
   { name: 'a coded refusal keeps its reason', err: { response: { status: 404, data: { code: 'detailCommon.fileMissing' } } }, want: { key: 'detailCommon.fileMissing', final: true } },
   { name: 'a busy server is asked again', err: { response: { status: 503, data: { code: 'player.serverBusy' } } }, want: { key: 'player.serverBusy', final: false } },
+  { name: 'a full storage is not asked again', err: { response: { status: 507, data: { code: 'player.storageFull' } } }, want: { key: 'player.storageFull', final: true } },
+  { name: 'an offline storage is asked again and keeps its reason', err: { response: { status: 503, data: { code: 'player.storageOffline' } } }, want: { key: 'player.storageOffline', final: false } },
   { name: 'a refusal without a code is final', err: { response: { status: 422, data: { error: 'subtitle_track_unavailable' } } }, want: { key: null, final: true } },
   { name: 'a server that restarts is asked again', err: { response: { status: 502, data: '<html>' } }, want: { key: null, final: false } },
   { name: 'a lost connection is asked again', err: new Error('Network Error'), want: { key: null, final: false } },
@@ -108,11 +114,38 @@ for (const { name, err, want } of [
 const stoppedBody = JSON.stringify({ error: 'Playback was stopped by an administrator', code: 'player.stoppedByAdmin' })
 
 test('the code of a refused segment is read from either loader body', async () => {
-  assert.equal(await loaderErrorCode({ response: stoppedBody }), 'player.stoppedByAdmin')
-  assert.equal(await loaderErrorCode({ response: new TextEncoder().encode(stoppedBody).buffer }), 'player.stoppedByAdmin')
-  assert.equal(await loaderErrorCode(new Response(stoppedBody, { status: 403 })), 'player.stoppedByAdmin')
-  assert.equal(await loaderErrorCode({ response: JSON.stringify({ error: 'Stream access revoked' }) }), '')
-  assert.equal(await loaderErrorCode(null), '')
+  const code = async (details: unknown) => (await loaderError(details)).code
+  assert.equal(await code({ response: stoppedBody }), 'player.stoppedByAdmin')
+  assert.equal(await code({ response: new TextEncoder().encode(stoppedBody).buffer }), 'player.stoppedByAdmin')
+  assert.equal(await code(new Response(stoppedBody, { status: 403 })), 'player.stoppedByAdmin')
+  assert.equal(await code({ response: JSON.stringify({ error: 'Stream access revoked' }) }), '')
+  assert.equal(await code(null), '')
+})
+
+test('a damaged segment says at which second the file ends', async () => {
+  const body = JSON.stringify({ error: 'The file is damaged', code: 'player.fileDamaged', at_seconds: 1234 })
+  assert.deepEqual(await loaderError({ response: body }), { code: 'player.fileDamaged', damagedAt: 1234 })
+  assert.deepEqual(await loaderError({ response: stoppedBody }), { code: 'player.stoppedByAdmin', damagedAt: null })
+})
+
+test('only a position in the file counts as the place of the damage', () => {
+  assert.equal(damagedAtSeconds(0), 0)
+  for (const value of [undefined, null, '1234', -1, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(damagedAtSeconds(value), null)
+})
+
+for (const { name, damagedAt, position, want } of [
+  { name: 'a start ten seconds before the damage ends in it', damagedAt: 100, position: 90, want: true },
+  { name: 'a start well before the damage plays', damagedAt: 100, position: 89.9, want: false },
+  { name: 'a start past the damage ends in it', damagedAt: 100, position: 400, want: true },
+  { name: 'a file without known damage plays from anywhere', damagedAt: null, position: 400, want: false },
+]) {
+  test(name, () => assert.equal(endsInDamage(damagedAt, position), want))
+}
+
+test('another try after the damage starts where the file still plays', () => {
+  assert.equal(positionBeforeDamage(1234), 1174)
+  assert.equal(endsInDamage(1234, positionBeforeDamage(1234)), false)
+  assert.equal(positionBeforeDamage(20), 0)
 })
 
 const limitBody = JSON.stringify({ error: 'Stream limit reached', code: 'player.streamLimitReached', limit: 3 })
@@ -162,3 +195,9 @@ for (const { name, target, key, keyboardFocus = false, want } of [
 }
 
 test('a missing target keeps nothing', () => assert.equal(controlKeepsKey(null, ' ', true), false))
+
+test('a key pressed with a modifier belongs to the browser', () => {
+  const plain = { ctrlKey: false, metaKey: false, altKey: false }
+  assert.equal(isBrowserShortcut(plain), false)
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(isBrowserShortcut({ ...plain, [modifier]: true }), true)
+})

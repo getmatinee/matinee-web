@@ -10,6 +10,7 @@ import { isNativeApp } from '@/lib/runtimeConfig'
 import { getLocalFileSnapshot } from '@/lib/offline/catalog'
 import { convertFileSrc, getFileUri } from '@/lib/native/capacitor'
 import { localMediaUrl } from '@/lib/native/localMedia'
+import { damagedAtSeconds } from '@/lib/playerRecovery'
 import type { LocalSubtitleFile } from '@/lib/mediaFileTracks'
 import type { DirectSubtitle } from '@/lib/playerSubtitles'
 
@@ -68,6 +69,7 @@ export interface StreamSession {
   subtitles?: unknown[]
   sourceHeight?: number
   attemptId?: string
+  damagedAt?: number | null
 }
 
 export interface StreamSessionRequest {
@@ -94,6 +96,7 @@ export async function openStreamSession(request: StreamSessionRequest): Promise<
     subtitles: Array.isArray(data.subtitles) ? data.subtitles : undefined,
     sourceHeight: typeof data.source_height === 'number' && data.source_height > 0 ? data.source_height : undefined,
     attemptId: typeof data.attempt_id === 'string' && data.attempt_id ? data.attempt_id : undefined,
+    damagedAt: damagedAtSeconds(data.damaged_at_seconds),
   }
 }
 

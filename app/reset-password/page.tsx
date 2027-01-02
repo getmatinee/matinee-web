@@ -15,13 +15,17 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
 import { api } from '@/lib/api'
-import { getApiErrorMessage } from '@/lib/apiError'
+import { apiErrorCode, getApiErrorMessage } from '@/lib/apiError'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useTranslation } from '@/lib/i18n'
 import { AuthCard, AuthFrame, AuthLogo } from '@/components/layout/AuthFrame'
 
 function ResetForm() {
   const { t } = useTranslation()
-  const token = useSearchParams().get('token') ?? ''
+  usePageTitle(t('reset.title'))
+  const linkToken = useSearchParams().get('token') ?? ''
+  const [linkRefused, setLinkRefused] = useState(false)
+  const token = linkRefused ? '' : linkToken
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -55,6 +59,7 @@ function ResetForm() {
       await api.post('/auth/password-reset/complete', { token, password }, { skipAuthRedirect: true })
       setDone(true)
     } catch (err) {
+      if (apiErrorCode(err) === 'errors.resetLinkInvalid') setLinkRefused(true)
       setError(getApiErrorMessage(err, t('reset.error'), t))
     } finally {
       setLoading(false)

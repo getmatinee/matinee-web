@@ -180,6 +180,10 @@ export default function EmailSettings() {
   const [testing, setTesting] = useState(false)
   const [testError, setTestError] = useState('')
 
+  useEffect(() => {
+    setTestError('')
+  }, [settings, smtpPassword])
+
   const load = useCallback(() => {
     setLoading(true)
     api
@@ -251,7 +255,6 @@ export default function EmailSettings() {
 
     const validationKey = validateEmailTestForm(settings, smtpPassword, passwordConfigured)
     if (validationKey) {
-      toast.error(validationKey)
       setTestError(t(validationKey))
       return
     }
@@ -264,15 +267,7 @@ export default function EmailSettings() {
       const { data } = await api.post('/settings/email/test', payload)
       toast.success('emailSettings.testSent', { to: data.to })
     } catch (error) {
-      const fallbackKey = 'emailSettings.testFailed'
-      const message = getApiErrorMessage(error, fallbackKey)
-      if (message === fallbackKey) {
-        toast.error(fallbackKey)
-        setTestError(t(fallbackKey))
-      } else {
-        toast.errorMessage(message)
-        setTestError(message)
-      }
+      setTestError(getApiErrorMessage(error, t('emailSettings.testFailed'), t))
     } finally {
       setTesting(false)
     }

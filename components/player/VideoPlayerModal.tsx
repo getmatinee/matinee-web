@@ -83,8 +83,8 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { useTrickplay } from '@/components/player/useTrickplay'
 import TrickplayThumbnail from '@/components/player/TrickplayThumbnail'
 import ChapterList from '@/components/player/ChapterList'
-import { clampToDuration, mouseClick, SEEK_STEP_SECONDS } from '@/lib/playerSeek'
-import { controlKeepsKey, failureReason, FIRST_PICTURE_MS, isSlowWait, loaderErrorCode, mediaErrorStep, networkErrorStep, newPlaybackWait, retriesLeft, sessionFailure, stoppedByAdminError, streamLimitFromLoaderResponse, STOPPED_BY_ADMIN, waitStep } from '@/lib/playerRecovery'
+import { clampToDuration, mouseClick, outroSkipTarget, SEEK_STEP_SECONDS } from '@/lib/playerSeek'
+import { controlKeepsKey, endsInDamage, failureReason, FILE_DAMAGED, FIRST_PICTURE_MS, isBrowserShortcut, isSlowWait, loaderError, mediaErrorStep, networkErrorStep, newPlaybackWait, positionBeforeDamage, retriesLeft, sessionFailure, stoppedByAdminError, streamLimitFromLoaderResponse, STOPPED_BY_ADMIN, waitStep } from '@/lib/playerRecovery'
 import { startLevelFor } from '@/lib/playerStartLevel'
 import { logNative } from '@/lib/native/debugLog'
 import { useTapSeek } from '@/lib/useTapSeek'
@@ -193,6 +193,8 @@ export default function VideoPlayerModal({
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const waitRef = useRef(newPlaybackWait(0))
   const failureKeyRef = useRef<string | null>(null)
+  // The stream stops here, and what is already loaded still plays up to it
+  const damagedAtRef = useRef<number | null>(null)
   const convertingRef = useRef(false)
   const keyboardFocusRef = useRef(false)
   const startStreamRef = useRef<() => void>(() => {})
@@ -676,15 +678,21 @@ export default function VideoPlayerModal({
     await onPlaybackEnd?.()
   }, [savePlaybackState, destroyHls, cleanupSession, onClose, onPlaybackEnd])
 
-  const failPlayback = useCallback((key?: string) => {
+  const failPlayback = useCallback((key?: string, vars?: Record<string, string>) => {
     const video = videoRef.current
     if (video && video.currentTime > 0) resumeRef.current = video.currentTime
     streamGenerationRef.current += 1
     destroyHls()
     cleanupSession()
-    setErrorMessage(t(key ?? failureKeyRef.current ?? (convertingRef.current ? 'player.transcodeFailed' : 'player.startFailed')))
+    setErrorMessage(t(key ?? failureKeyRef.current ?? (convertingRef.current ? 'player.transcodeFailed' : 'player.startFailed'), vars))
     setBuffering(false)
   }, [destroyHls, cleanupSession, t])
+
+  const failDamaged = useCallback((damagedAt: number) => {
+    damagedAtRef.current = null
+    failPlayback(FILE_DAMAGED, { time: formatDuration(partOffsetRef.current + damagedAt) })
+    resumeRef.current = positionBeforeDamage(damagedAt)
+  }, [failPlayback])
 
   // Reloads the running session while its picture still plays and on the first attempt, and opens a new one otherwise
   const recoverStream = useCallback(() => {
@@ -853,6 +861,11 @@ export default function VideoPlayerModal({
     attemptIdRef.current = session.attemptId
     if (session.duration) setDuration(session.duration)
     convertingRef.current = session.format === 'hls'
+    damagedAtRef.current = null
+    if (session.damagedAt != null && endsInDamage(session.damagedAt, resumeAt)) {
+      failDamaged(session.damagedAt)
+      return
+    }
     waitRef.current.attached = true
     waitRef.current.attemptAt = Date.now()
 
@@ -952,14 +965,18 @@ export default function VideoPlayerModal({
           }
           if (step === 'refused') {
             setBuffering(false)
-            void loaderErrorCode(data.networkDetails).then((code) => {
+            void loaderError(data.networkDetails).then(({ code }) => {
               if (hlsRef.current !== hls) return
               setErrorMessage(t(code === STOPPED_BY_ADMIN ? 'player.stoppedByAdmin' : 'player.transcodeFailed'))
             })
             return
           }
-          void loaderErrorCode(data.networkDetails).then((code) => {
+          void loaderError(data.networkDetails).then(({ code, damagedAt }) => {
             if (hlsRef.current !== hls) return
+            if (code === FILE_DAMAGED) {
+              damagedAtRef.current = damagedAt ?? video.currentTime
+              return
+            }
             const reason = failureReason(code)
             if (reason) failureKeyRef.current = reason.key
             if (reason?.final) failPlayback(reason.key)
@@ -1024,7 +1041,7 @@ export default function VideoPlayerModal({
         { once: true },
       )
     }
-  }, [activeFileId, audioTrackIndex, burnSubtitleIndex, sessionQuality, applyStoredVolume, attachSubtitles, cleanupSession, destroyHls, failPlayback, recoverStream, loadTrickplay, resetTrackOptions, setCurrentLevelHeight, syncTracksFromDirect, syncTracksFromHls, syncTracksFromLocal, syncTracksFromNative, t])
+  }, [activeFileId, audioTrackIndex, burnSubtitleIndex, sessionQuality, applyStoredVolume, attachSubtitles, cleanupSession, destroyHls, failDamaged, failPlayback, recoverStream, loadTrickplay, resetTrackOptions, setCurrentLevelHeight, syncTracksFromDirect, syncTracksFromHls, syncTracksFromLocal, syncTracksFromNative, t])
 
   useEffect(() => {
     startStreamRef.current = startStream
@@ -1050,6 +1067,13 @@ export default function VideoPlayerModal({
     const timer = setInterval(() => {
       const now = Date.now()
       const wait = waitRef.current
+      const damagedAt = damagedAtRef.current
+      if (damagedAt !== null) {
+        damagedAtRef.current = null
+        if (endsInDamage(damagedAt, videoRef.current?.currentTime || resumeRef.current)) failDamaged(damagedAt)
+        else recoverStream()
+        return
+      }
       if (resumePausedRef.current) wait.since = wait.attemptAt = now
       setSlowConversion(convertingRef.current && isSlowWait(wait, now))
       const step = waitStep(wait, now, !convertingRef.current || hlsRef.current !== null)
@@ -1060,7 +1084,7 @@ export default function VideoPlayerModal({
       clearInterval(timer)
       setSlowConversion(false)
     }
-  }, [open, buffering, failPlayback, recoverStream])
+  }, [open, buffering, failDamaged, failPlayback, recoverStream])
 
   const stopMusic = useMusicPlayerOptional()?.stop
   useEffect(() => {
@@ -1642,7 +1666,7 @@ export default function VideoPlayerModal({
     }
     if (markers?.outro) {
       if (nextEpisode) switchEpisode(nextEpisode, true)
-      else seekTo(totalDuration)
+      else seekTo(partOffset + outroSkipTarget(markers.outro.end, totalDuration - partOffset))
     }
   }, [showSkipRecap, showSkipIntro, markers, activeFileId, partOffset, seekTo, nextEpisode, switchEpisode, totalDuration])
 
@@ -1790,7 +1814,7 @@ export default function VideoPlayerModal({
     if (!open) return
     const handler = (e: KeyboardEvent) => {
       const video = videoRef.current
-      if (!video || controlKeepsKey(e.target, e.key, keyboardFocusRef.current)) return
+      if (!video || isBrowserShortcut(e) || controlKeepsKey(e.target, e.key, keyboardFocusRef.current)) return
       if (lockedRef.current) {
         // Tab would otherwise walk into the page behind the player, so focus can only reach the padlock
         if (e.key === 'Tab') {
@@ -2393,7 +2417,7 @@ export default function VideoPlayerModal({
                               </div>
                             </div>
                           )}
-                          {Boolean(activeSeriesId) && (
+                          {Boolean(activeSeriesId) && !account.kidsModeActive && (
                             <>
                               <CheckboxField
                                 variant="row"

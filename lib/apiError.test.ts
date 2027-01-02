@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AxiosError } from 'axios'
 
-import { getApiErrorMessage } from '@/lib/apiError'
+import { apiErrorCode, getApiErrorMessage } from '@/lib/apiError'
 
 const failure = (data: unknown, message = 'Request failed with status code 400') => {
   const err = new AxiosError(message)
@@ -43,4 +43,10 @@ test('a plain error thrown by the client keeps its own message', () => {
 test('nothing usable yields the fallback', () => {
   assert.equal(getApiErrorMessage(null, 'fallback'), 'fallback')
   assert.equal(getApiErrorMessage(failure({ error: '  ' }), ''), '')
+})
+
+test('the code of a refusal is read, and nothing else passes for one', () => {
+  assert.equal(apiErrorCode(failure({ code: 'errors.resetLinkInvalid', error: 'raw' })), 'errors.resetLinkInvalid')
+  for (const data of [{ code: 7 }, '<html>502 Bad Gateway</html>', undefined]) assert.equal(apiErrorCode(failure(data)), undefined)
+  assert.equal(apiErrorCode(new Error('offline')), undefined)
 })

@@ -27,6 +27,7 @@ import { isAudioType } from '@/lib/mediaTypes'
 import { mediaDetailPath } from '@/lib/mediaRoutes'
 import { isSquareType } from '@/lib/posterLayout'
 import { useConfirm } from '@/contexts/ConfirmContext'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useToast } from '@/lib/useToast'
 import { useTranslation } from '@/lib/i18n'
 
@@ -41,6 +42,7 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
 
 export default function DownloadsPage() {
   const { t } = useTranslation()
+  usePageTitle(t('common.downloads'))
   const items = useCatalogItems()
   // Deferred to an effect. isNativeApp explains why
   const [native, setNative] = useState(false)

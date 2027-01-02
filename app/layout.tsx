@@ -16,10 +16,11 @@ import { NotificationProvider } from '@/contexts/NotificationContext'
 import { ConfirmProvider } from '@/contexts/ConfirmContext'
 import { LocaleProvider } from '@/lib/i18n'
 import { OfflineProvider } from '@/lib/offline/OfflineProvider'
-import { product } from '@/lib/product'
+import { SITE_TITLE } from '@/lib/product'
 import AppShell from '@/components/layout/AppShell'
 import { BOOT_GUARD_SCRIPT } from './bootGuard'
 import { NATIVE_PLATFORM_SCRIPT } from './nativePlatform'
+import { STORAGE_FALLBACK_SCRIPT } from './storageFallback'
 import NativeShellProvider from '@/components/native/NativeShellProvider'
 
 const appFont = localFont({
@@ -30,7 +31,7 @@ const appFont = localFont({
 })
 
 export const metadata: Metadata = {
-  title: `${product.name} | Your own little cinema at home`,
+  title: SITE_TITLE,
   description: 'Self-hosted media server for films, series, music and audiobooks. Streams to the browser, phone, TV and car.',
 }
 
@@ -51,6 +52,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={appFont.variable} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_FALLBACK_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NATIVE_PLATFORM_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: BOOT_GUARD_SCRIPT }} />
         <script

@@ -137,29 +137,31 @@ export default function LibraryActivityList({ jobs, emptyText, openJobId }: { jo
       >
         <div className="-mx-2 px-2 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control transition hover:bg-fill">
           <span className="body-secondary w-12 shrink-0 tabular-nums">{format.formatTime(job.created_at)}</span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-40 flex-1">
             <p className="text-sm">
               <span className="font-medium">{job.library_name || type}</span>
               {detail && <span className="caption">{' '}{detail}</span>}
             </p>
             {running && job.current_item && <p className="hint break-all">{job.current_item}</p>}
           </div>
-          {running && typeof job.progress === 'number' && (
-            <div className="flex w-32 items-center gap-2">
-              <ProgressBar value={job.progress} height="xs" className="flex-1" />
-              <span className="caption tabular-nums">{job.progress}%</span>
-            </div>
-          )}
-          {isActiveJobStatus(job.status) && (
-            <Button size="sm" onClick={() => void cancelJob(job)}>
-              {t('libraryActivity.cancelJob')}
-            </Button>
-          )}
-          {job.status !== 'completed' && !(running && typeof job.progress === 'number') && <Badge tone={statusTone(job.status)}>{translateJobStatus(job.status, t)}</Badge>}
-          {job.status === 'completed' && job.started_at && job.completed_at && (
-            <span className="caption tabular-nums">{formatElapsed(job.started_at, job.completed_at)}</span>
-          )}
-          <DisclosureButton open={expanded} label={t('libraryActivity.jobLog')} onClick={() => toggleJob(job)} />
+          <div className="ml-auto flex items-center gap-3">
+            {running && typeof job.progress === 'number' && (
+              <div className="flex w-32 items-center gap-2">
+                <ProgressBar value={job.progress} height="xs" className="flex-1" />
+                <span className="caption tabular-nums">{job.progress}%</span>
+              </div>
+            )}
+            {isActiveJobStatus(job.status) && (
+              <Button size="sm" onClick={() => void cancelJob(job)}>
+                {t('libraryActivity.cancelJob')}
+              </Button>
+            )}
+            {job.status !== 'completed' && !(running && typeof job.progress === 'number') && <Badge tone={statusTone(job.status)}>{translateJobStatus(job.status, t)}</Badge>}
+            {job.status === 'completed' && job.started_at && job.completed_at && (
+              <span className="caption tabular-nums">{formatElapsed(job.started_at, job.completed_at)}</span>
+            )}
+            <DisclosureButton open={expanded} label={t('libraryActivity.jobLog')} onClick={() => toggleJob(job)} />
+          </div>
         </div>
         {expanded && logFailed && (
           <RetryAlert className="mb-3" retryLabel={t('common.retry')} onRetry={() => void loadJobLogs(job)}>

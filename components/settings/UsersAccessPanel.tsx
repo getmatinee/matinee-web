@@ -294,12 +294,12 @@ export default function UsersAccessPanel() {
                       <DisclosureRow open={expandedUser === user.id} hoverFill={expandedUser !== user.id} onClick={() => void toggleExpand(user)}>
                         <Avatar url={user.avatar_url} name={user.first_name || user.username} />
                         <span className="min-w-0 flex-1 block">
-                          <span className="block font-semibold truncate">
-                            {user.username}
-                            {user.is_admin && <Badge tone="accent" className="ml-2">{t('profilesAccess.badgeAdmin')}</Badge>}
-                            {user.locked && <Badge tone="danger" className="ml-2">{t('profilesAccess.badgeLocked')}</Badge>}
-                            {user.two_factor_enabled && <Badge tone="success" className="ml-2">2FA</Badge>}
-                            {user.auth_provider && <Badge tone="neutral" className="ml-2" title={user.auth_provider}>{t('common.directory')}</Badge>}
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            <span className="max-w-full font-semibold truncate">{user.username}</span>
+                            {user.is_admin && <Badge tone="accent">{t('profilesAccess.badgeAdmin')}</Badge>}
+                            {user.locked && <Badge tone="danger">{t('profilesAccess.badgeLocked')}</Badge>}
+                            {user.two_factor_enabled && <Badge tone="success">2FA</Badge>}
+                            {user.auth_provider && <Badge tone="neutral" title={user.auth_provider}>{t('common.directory')}</Badge>}
                           </span>
                           <span className="block caption truncate">{user.email}</span>
                         </span>

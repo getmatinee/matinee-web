@@ -10,3 +10,5 @@ export const product = {
   websiteUrl: 'https://get-matinee.com',
   repositoryUrl: 'https://github.com/getmatinee/matinee',
 } as const
+
+export const SITE_TITLE = `${product.name} | Your own little cinema at home`

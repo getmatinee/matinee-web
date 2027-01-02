@@ -71,6 +71,7 @@ export function SeekRow({
         value={shownTime}
         {...handlers}
         aria-label={t('player.seek')}
+        aria-valuetext={formatDuration(shownTime)}
       />
       <span className="caption tabular-nums min-w-10 shrink-0">
         {formatDuration(duration)}
@@ -104,6 +105,7 @@ export function VolumeBlock({
       onChange={(e) => onVolumeChange(Number(e.target.value))}
       className={variant === 'video' ? 'hidden sm:block' : undefined}
       aria-label={t('player.volume')}
+      aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
     />
   )
   if (variant === 'video') {
